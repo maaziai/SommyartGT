@@ -8,3 +8,4 @@
 - Added repository layout, `.gitignore` for Unity/Blender, `.gitattributes` with LFS rules, README, plan, dependencies, asset pipeline and brand guide.
 - Added the six approved brand reference images under `Documentation/References/`.
 - Not done yet: Unity project creation, URP, Input System, scenes, tests. See MILESTONE_1_PLAN.md steps 2–12.
+- Developer PC connected. Unity Hub, Unity Editor and Blender were not found in the standard install folders. Blender MCP is configured but Blender was not running. Hardware not yet checked.
