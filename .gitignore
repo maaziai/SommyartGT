@@ -1,0 +1,46 @@
+# ---------- Unity (project lives in Game/) ----------
+Game/[Ll]ibrary/
+Game/[Tt]emp/
+Game/[Oo]bj/
+Game/[Bb]uild/
+Game/[Bb]uilds/
+Game/[Ll]ogs/
+Game/[Uu]ser[Ss]ettings/
+Game/[Mm]emoryCaptures/
+Game/[Rr]ecordings/
+Game/.vs/
+Game/.idea/
+Game/.vscode/
+Game/*.csproj
+Game/*.sln
+Game/*.slnx
+Game/*.user
+Game/*.pidb
+Game/*.booproj
+Game/*.svd
+Game/*.pdb
+Game/*.mdb
+Game/*.opendb
+Game/*.VC.db
+Game/*.apk
+Game/*.aab
+Game/*.unitypackage
+Game/crashlytics-build.properties
+Game/[Aa]ssets/[Ss]treamingAssets/aa/
+Game/[Aa]ssets/AddressableAssetsData/*/*.bin*
+
+# ---------- Blender ----------
+*.blend1
+*.blend2
+*.blend@
+
+# ---------- Builds (keep folder, not binaries) ----------
+Build/*
+!Build/.gitkeep
+!Build/README.md
+
+# ---------- OS / editors ----------
+.DS_Store
+Thumbs.db
+desktop.ini
+*.swp
