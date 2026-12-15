@@ -14,7 +14,8 @@ namespace SommyartGT.EditorTools
 {
     /// <summary>
     /// Milestone 1 project setup. Each step is safe to run again: it rebuilds the
-    /// SommyartGT settings, folders and test scenes from code so the setup is reviewable.
+    /// SommyartGT settings and folders from code so the setup is reviewable. Existing
+    /// scenes are kept; use "Regenerate Baseline Scenes" to rebuild them.
     /// </summary>
     public static class ProjectSetup
     {
@@ -210,27 +211,82 @@ namespace SommyartGT.EditorTools
             return $"Player: colour space {PlayerSettings.colorSpace}, active input handling = Input System";
         }
 
-        public static string CreateScenes()
+        [MenuItem("SommyartGT/Setup/Regenerate Baseline Scenes")]
+        public static void RegenerateBaselineScenes()
         {
-            CreateBootstrapScene();
-            CreateSandboxScene();
-            EditorBuildSettings.scenes = new[]
-            {
-                new EditorBuildSettingsScene(BootstrapScenePath, true),
-                new EditorBuildSettingsScene(SandboxScenePath, true)
-            };
-            return $"Scenes: {BootstrapScenePath}, {SandboxScenePath} in Build Settings";
+            Debug.Log(CreateScenes(regenerate: true));
         }
 
-        private static void CreateBootstrapScene()
+        /// <summary>
+        /// Creates Bootstrap and Sandbox_Test if they are missing. Existing scenes are kept
+        /// unless <paramref name="regenerate"/> is true (the "Regenerate Baseline Scenes" menu item).
+        /// Our two scenes are merged into Build Settings; other scenes there are kept.
+        /// </summary>
+        public static string CreateScenes(bool regenerate = false)
+        {
+            // Creating a scene replaces the open ones, so let the user save their work first.
+            if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())
+            {
+                return "Scenes: skipped (open scenes have unsaved changes the user chose to keep)";
+            }
+
+            var notes = new List<string>();
+            bool bootstrapOk = EnsureScene(BootstrapScenePath, regenerate, CreateBootstrapScene, notes);
+            bool sandboxOk = EnsureScene(SandboxScenePath, regenerate, CreateSandboxScene, notes);
+
+            if (!bootstrapOk || !sandboxOk)
+            {
+                return $"Scenes: PARTIAL WRITE, Build Settings left unchanged ({string.Join("; ", notes)})";
+            }
+
+            MergeIntoBuildSettings(BootstrapScenePath, SandboxScenePath);
+            return $"Scenes: {string.Join("; ", notes)}; both in Build Settings";
+        }
+
+        private static bool EnsureScene(string path, bool regenerate, System.Func<bool> create, List<string> notes)
+        {
+            bool exists = AssetDatabase.LoadAssetAtPath<SceneAsset>(path) != null;
+            if (exists && !regenerate)
+            {
+                notes.Add($"{path} kept");
+                return true;
+            }
+
+            bool saved = create();
+            notes.Add(saved ? $"{path} {(exists ? "regenerated" : "created")}" : $"{path} FAILED to save");
+            return saved;
+        }
+
+        /// <summary>
+        /// Puts our scenes first (Bootstrap must be index 0 to start the game) and keeps
+        /// every other scene already listed, in its existing order.
+        /// </summary>
+        public static void MergeIntoBuildSettings(params string[] ourScenes)
+        {
+            var merged = new List<EditorBuildSettingsScene>();
+            foreach (string path in ourScenes)
+            {
+                merged.Add(new EditorBuildSettingsScene(path, true));
+            }
+            foreach (EditorBuildSettingsScene existing in EditorBuildSettings.scenes)
+            {
+                if (System.Array.IndexOf(ourScenes, existing.path) < 0)
+                {
+                    merged.Add(existing);
+                }
+            }
+            EditorBuildSettings.scenes = merged.ToArray();
+        }
+
+        private static bool CreateBootstrapScene()
         {
             Scene scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
             var bootstrap = new GameObject("Bootstrap");
             bootstrap.AddComponent<SceneLoader>();
-            EditorSceneManager.SaveScene(scene, BootstrapScenePath);
+            return EditorSceneManager.SaveScene(scene, BootstrapScenePath);
         }
 
-        private static void CreateSandboxScene()
+        private static bool CreateSandboxScene()
         {
             Scene scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
 
@@ -296,7 +352,7 @@ namespace SommyartGT.EditorTools
             // Input debug overlay
             new GameObject("InputDebugOverlay").AddComponent<InputDebugOverlay>();
 
-            EditorSceneManager.SaveScene(scene, SandboxScenePath);
+            return EditorSceneManager.SaveScene(scene, SandboxScenePath);
         }
 
         private static Material LitMaterial(string name, Color color)
