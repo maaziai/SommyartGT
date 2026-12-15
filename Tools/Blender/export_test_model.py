@@ -12,7 +12,10 @@ Run headless:
 import os
 import sys
 
+import math
+
 import bpy
+from mathutils import Matrix
 
 LENGTH = 4.0         # along Blender Y; the front is at -Y
 WIDTH = 1.8          # along X
@@ -81,24 +84,26 @@ def build():
     wheel("Wheel_RR", -WHEEL_X, REAR_AXLE_Y)
 
 
+def turn_to_face_plus_y():
+    """Turns every object 180 degrees about Z around the world origin, keeping each origin
+    (wheel hubs stay at the hub) and baking the rotation into the mesh.
+
+    Unity's FBX importer with Bake Axis Conversion maps Blender +Y straight to Unity +Z and
+    ignores the exporter's Forward setting, so a model facing -Y would face backwards in
+    Unity. Turning it here (for the FBX only; the .blend is not saved) makes it face +Z.
+    """
+    turn = Matrix.Rotation(math.pi, 4, "Z")
+    for obj in bpy.context.scene.objects:
+        obj.matrix_world = turn @ obj.matrix_world
+        apply_transforms(obj, location=False)
+
+
 def export(folder):
     bpy.ops.object.select_all(action="SELECT")
     fbx = os.path.join(folder, "PipelineTest_Block.fbx")
     glb = os.path.join(folder, "PipelineTest_Block.glb")
 
-    bpy.ops.export_scene.fbx(
-        filepath=fbx,
-        use_selection=True,
-        object_types={"MESH", "EMPTY"},
-        apply_unit_scale=True,
-        apply_scale_options="FBX_SCALE_UNITS",
-        axis_forward="-Z",
-        axis_up="Y",
-        bake_space_transform=True,
-        use_mesh_modifiers=True,
-        add_leaf_bones=False,
-        bake_anim=False,
-    )
+    # glTF: Blender -Y front becomes +Z in Unity through glTFast, no extra turn needed.
     bpy.ops.export_scene.gltf(
         filepath=glb,
         export_format="GLB",
@@ -106,6 +111,22 @@ def export(folder):
         export_yup=True,
         export_apply=True,
         export_animations=False,
+    )
+
+    turn_to_face_plus_y()
+    bpy.ops.object.select_all(action="SELECT")
+    bpy.ops.export_scene.fbx(
+        filepath=fbx,
+        use_selection=True,
+        object_types={"MESH", "EMPTY"},
+        apply_unit_scale=True,
+        apply_scale_options="FBX_SCALE_UNITS",
+        axis_forward="-Z",  # Blender default; Unity's Bake Axis Conversion ignores it anyway
+        axis_up="Y",
+        bake_space_transform=True,
+        use_mesh_modifiers=True,
+        add_leaf_bones=False,
+        bake_anim=False,
     )
     print(f"Exported {fbx}")
     print(f"Exported {glb}")
