@@ -29,12 +29,31 @@ namespace SommyartGT.Tests.EditMode
             var filter = root.GetComponentInChildren<MeshFilter>();
             Assert.IsNotNull(filter, "Imported GLB has no mesh");
 
-            Bounds bounds = filter.sharedMesh.bounds;
+            Bounds bounds = WorldBounds(filter);
             Assert.AreEqual(1f, bounds.size.x, 1e-4f, "X size");
             Assert.AreEqual(2f, bounds.size.y, 1e-4f, "Height (Y up)");
             Assert.AreEqual(3f, bounds.size.z, 1e-4f, "Length (Z forward)");
             Assert.AreEqual(0f, bounds.min.y, 1e-4f, "Should sit on the ground");
             Assert.AreEqual(3f, bounds.max.z, 1e-4f, "glTF +Z should stay Unity +Z (forward)");
+        }
+
+        /// <summary>Mesh bounds in the model's space, including any node transform glTFast adds.</summary>
+        private static Bounds WorldBounds(MeshFilter filter)
+        {
+            Bounds local = filter.sharedMesh.bounds;
+            Transform root = filter.transform.root;
+            Bounds result = default;
+            for (int i = 0; i < 8; i++)
+            {
+                var corner = new Vector3(
+                    (i & 1) == 0 ? local.min.x : local.max.x,
+                    (i & 2) == 0 ? local.min.y : local.max.y,
+                    (i & 4) == 0 ? local.min.z : local.max.z);
+                Vector3 point = root.InverseTransformPoint(filter.transform.TransformPoint(corner));
+                if (i == 0) result = new Bounds(point, Vector3.zero);
+                else result.Encapsulate(point);
+            }
+            return result;
         }
 
         /// <summary>Writes a minimal valid glTF 2.0 binary with one triangle.</summary>
