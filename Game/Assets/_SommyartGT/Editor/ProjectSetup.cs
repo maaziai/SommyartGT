@@ -215,6 +215,7 @@ namespace SommyartGT.EditorTools
         public static void RegenerateBaselineScenes()
         {
             Debug.Log(CreateScenes(regenerate: true));
+            AssetDatabase.SaveAssets();
         }
 
         /// <summary>
@@ -359,13 +360,11 @@ namespace SommyartGT.EditorTools
         {
             string path = $"{MaterialsDir}/{name}.mat";
             var material = AssetDatabase.LoadAssetAtPath<Material>(path);
-            if (material == null)
-            {
-                material = new Material(Shader.Find("Universal Render Pipeline/Lit"));
-                AssetDatabase.CreateAsset(material, path);
-            }
+            if (material != null) return material; // keep any changes made to an existing material
+
+            material = new Material(Shader.Find("Universal Render Pipeline/Lit"));
             material.SetColor("_BaseColor", color);
-            EditorUtility.SetDirty(material);
+            AssetDatabase.CreateAsset(material, path);
             return material;
         }
     }
