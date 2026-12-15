@@ -26,10 +26,10 @@
 ## 2026-12-15 (later): PR #1 review fixes and import rules
 
 - Pushed `milestone-1/unity-project` and opened PR #1. Fixed the CodeRabbit review points:
-  - `ProjectSetup.CreateScenes` asks to save open scenes first and stops if the user declines. Existing scenes are kept unless "SommyartGT/Setup/Regenerate Baseline Scenes" is used. Both saves are checked, and a partial write is reported without touching Build Settings. Our scenes are merged into Build Settings instead of replacing the list.
+  - `ProjectSetup.CreateScenes` asks to save open scenes first. Cancel stops setup. Don't Save carries on without saving them, and the open scenes are replaced when the new scene is created. Existing scenes are kept unless "SommyartGT/Setup/Regenerate Baseline Scenes" is used. Both saves are checked, and a partial write is reported without touching Build Settings. Our scenes are merged into Build Settings instead of replacing the list.
   - `InputDebugOverlay` records the last device from action callbacks instead of polling every frame.
   - Tests check UI/Submit is bound for Keyboard and Gamepad.
   - Removed the template's TutorialInfo folder and Readme asset (template boilerplate with a delete button).
-- Plan step 9: `Editor/ImportRules.cs` sets import options by folder under `Assets/_SommyartGT`, on first import only. Models: 1 unit = 1 m, Blender axes converted. Textures: PC high-quality compression up to 2048, Android ASTC 6x6 up to 1024, UI as sprites, `_Normal` files as normal maps. Audio: music streams, effects and engines decompress on load. GLB needs the glTFast package, not installed yet.
+- Plan step 9: `Editor/ImportRules.cs` sets import options by folder under `Assets/_SommyartGT`, on first import only. Models: 1 unit = 1 m, Blender axes converted. Textures: PC high-quality compression up to 2048, Android ASTC 6x6 up to 1024, UI as sprites, `_Normal` files as normal maps. Audio: music streams, effects and engines decompress on load. Added glTFast 6.22.0 so GLB/glTF files import.
 - Key rebinding: `BindingOverrideStore` saves and loads binding overrides as JSON in PlayerPrefs; the overlay loads them on start.
-- Edit-mode tests: 40 of 40 pass. Editor console: 0 errors.
+- Edit-mode tests: 41 of 41 pass. Editor console: 0 errors. Tests cover the audio and texture rules by importing generated files, and import a generated GLB to check metre scale and +Y up / +Z forward. The FBX scale and axis settings are not tested yet (only which paths the rules apply to).
