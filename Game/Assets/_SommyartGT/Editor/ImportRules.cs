@@ -11,7 +11,8 @@ namespace SommyartGT.EditorTools
     /// Textures: PC uses high-quality compression (BC7) up to 2048; Android uses ASTC 6x6 up to 1024.
     ///           Art/UI becomes sprites without mipmaps; files ending _Normal or _N become normal maps.
     /// Audio: Audio/Music streams from disk (Vorbis); everything else decompresses on load.
-    /// GLB/glTF needs the glTFast package, which is not installed yet.
+    /// GLB/glTF: imported by the glTFast package, which already uses 1 unit = 1 m, +Y up and
+    /// +Z forward, so no settings are needed here (see GlbImportTests).
     /// </summary>
     public class ImportRules : AssetPostprocessor
     {

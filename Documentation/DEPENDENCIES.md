@@ -1,6 +1,6 @@
 # Dependencies
 
-Exact versions recorded on the developer PC on 2026-12-15 (Milestone 1).
+Exact versions recorded on the developer PC on 2026-12-15 (Milestone 1). glTFast added the same day for GLB import.
 
 ## Engine
 
@@ -23,6 +23,7 @@ Exact versions recorded on the developer PC on 2026-12-15 (Milestone 1).
 | `com.unity.inputsystem` | 6.7.0 | Keyboard, gamepad, touch; Active Input Handling = Input System only |
 | `com.unity.cinemachine` | 6.7.0 (built-in) | Cinemachine 3 API. The manifest lists 3.1.8 but the Editor resolves the built-in 6.7.0 package |
 | `com.unity.splines` | 2.9.2 | Road and racing-line layout |
+| `com.unity.cloud.gltfast` | 6.22.0 | Imports .glb/.gltf from Blender (1 unit = 1 m, +Y up, +Z forward) |
 | `com.unity.ugui` | 2.7.0 | Menus and HUD (includes TextMeshPro) |
 | `com.unity.test-framework` | 1.9.0 | Edit-mode and play-mode tests |
 | `com.unity.pipeline` | 1.1.0 | Lets the Unity CLI drive the Editor (tests, builds, scripts) |
