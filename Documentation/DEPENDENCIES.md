@@ -39,7 +39,7 @@ Audio Mixer is part of the engine; no package needed.
 | --- | --- | --- |
 | Git | 2.55.0.windows.5 | Source control |
 | Git LFS | 3.7.1 | Binary assets |
-| Blender | *to confirm* | Modelling, UVs, collision meshes, LODs, GLB/FBX export |
+| Blender | 5.3.1 (build 2026-12-08), `C:\Program Files\Blender Foundation\Blender 5.3` | Modelling, UVs, collision meshes, LODs, GLB/FBX export. `Tools/Blender/export_test_model.py` runs it headless |
 | Google Flow | Web (flow.google.com) | Visual references, cinematics |
 | Google Flow Music | Web (flowmusic.app) | Original soundtrack |
 

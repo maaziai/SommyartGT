@@ -33,3 +33,13 @@
 - Plan step 9: `Editor/ImportRules.cs` sets import options by folder under `Assets/_SommyartGT`, on first import only. Models: 1 unit = 1 m, Blender axes converted. Textures: PC high-quality compression up to 2048, Android ASTC 6x6 up to 1024, UI as sprites, `_Normal` files as normal maps. Audio: music streams, effects and engines decompress on load. Added glTFast 6.22.0 so GLB/glTF files import.
 - Key rebinding: `BindingOverrideStore` saves and loads binding overrides as JSON in PlayerPrefs; the overlay loads them on start.
 - Edit-mode tests: 41 of 41 pass. Editor console: 0 errors. Tests cover the audio and texture rules by importing generated files, and import a generated GLB to check metre scale and +Y up / +Z forward. The FBX scale and axis settings are not tested yet (only which paths the rules apply to).
+
+## 2026-12-15 (afternoon): Blender export check
+
+- PR #1 merged into main. Work continues on `milestone-1/blender-export-check`.
+- Blender 5.3.1 installed on the PC; recorded in DEPENDENCIES and ENVIRONMENT_REPORT.
+- `Tools/Blender/export_test_model.py` runs Blender headless and builds `PLACEHOLDER_TestBlock` (1.8 m wide, 1.4 m tall, 4.0 m long, front on -Y), four separate wheels with hub origins, and `COL_Body`. It exports FBX and GLB to `Art/Vehicles/_PipelineTest/`. These are pipeline checks, not game assets.
+- First run: the GLB was right, but the FBX came into Unity facing backwards (front axle at z = -1.3). Unity's Bake Axis Conversion maps Blender +Y to Unity +Z and ignores the exporter's Forward option. Turning off Bake Axis Conversion fixed the direction but left a 180° rotation on every object. Fix: the script turns the model 180° about Z (baked, origins kept) just before the FBX export. ImportRules is unchanged. ASSET_PIPELINE.md explains this.
+- Measured in Unity, world space: FBX and GLB both 1.8000 x 1.4000 x 4.0000 m, base at y = 0, front at +Z, left wheels on -X, no rotations on the FBX objects.
+- Edit-mode tests: 48 of 48 pass (7 new in `PipelineExportTests`). Editor console: 0 errors.
+- Still open: a live gamepad check.
