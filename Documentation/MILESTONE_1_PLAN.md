@@ -7,17 +7,17 @@ Goal: a clean Unity project that opens without errors, renders through URP on PC
 | # | Step | Where | Done when |
 | --- | --- | --- | --- |
 | 1 | Repository layout, `.gitignore`, `.gitattributes` (LFS), docs | Cloud | Committed on `milestone-1-foundation` ✅ |
-| 2 | Check Unity Hub, Unity 6.7 LTS, Blender and hardware on the PC | PC | Versions written into DEPENDENCIES.md |
-| 3 | Create the Unity project in `Game/` from the **Universal 3D** template | PC | Project opens, console clean |
-| 4 | Create the `Game/Assets` folder tree (section 9 of the brief), under `Assets/_SommyartGT/` so third-party packages never mix with ours | PC | Folders committed with `.meta` files |
-| 5 | URP: `URP_PC` and `URP_Mobile` pipeline assets, four quality levels (Low, Medium, High, Ultra) mapped to them; linear colour space; post-processing volume profile | PC | Switching quality level in Play Mode changes renderer |
-| 6 | Packages: Input System (set as active input handling), Cinemachine 3, Splines, Test Framework | PC | Listed in `Packages/manifest.json`, no compile errors |
-| 7 | `SommyartGTControls.inputactions` with action maps `Driving` (Steer, Throttle, Brake, Handbrake, ShiftUp, ShiftDown, Camera, Pause) and `UI`; control schemes Keyboard, Gamepad, Touch; key rebinding saved to PlayerPrefs | PC | Debug overlay shows live values from keyboard and a gamepad |
-| 8 | Bootstrap scene + `Sandbox_Test` scene: flat ground, directional light, sky, reflection probe, a primitive placeholder block clearly labelled as placeholder, Cinemachine camera | PC | Enters Play Mode with no errors |
-| 9 | Asset import workflow: import presets for FBX/GLB (scale 1 = 1 m, +Z forward), textures (PC vs Android compression), audio (music streamed, SFX decompressed) | PC | One test GLB from Blender imports at correct scale and orientation |
-| 10 | Edit-mode tests: input asset loads, every action bound in every scheme, quality levels map to the right URP asset | PC | Tests pass in Test Runner |
-| 11 | Windows development build from `Game/` | PC | Build launches and shows the sandbox scene |
-| 12 | Update DEVLOG, commit, push (with approval) | Both | Pushed branch, pull request opened |
+| 2 | Check Unity Hub, Unity 6.7 LTS, Blender and hardware on the PC | PC | Versions written into DEPENDENCIES.md ✅ (Unity, modules, hardware; Blender still to confirm) |
+| 3 | Create the Unity project in `Game/` from the **Universal 3D** template | PC | Project opens, console clean ✅ |
+| 4 | Create the `Game/Assets` folder tree (section 9 of the brief), under `Assets/_SommyartGT/` so third-party packages never mix with ours | PC | Folders committed with `.meta` files ✅ (empty folders hold a `.gitkeep`) |
+| 5 | URP: `URP_PC` and `URP_Mobile` pipeline assets, four quality levels (Low, Medium, High, Ultra) mapped to them; linear colour space; post-processing volume profile | PC | Mapping verified by edit-mode tests ✅. Visual check of switching levels in Play Mode still to do in the Editor window |
+| 6 | Packages: Input System (set as active input handling), Cinemachine 3, Splines, Test Framework | PC | Listed in `Packages/manifest.json`, no compile errors ✅ |
+| 7 | `SommyartGTControls.inputactions` with action maps `Driving` (Steer, Throttle, Brake, Handbrake, ShiftUp, ShiftDown, Camera, Pause) and `UI`; control schemes Keyboard, Gamepad, Touch; key rebinding saved to PlayerPrefs | PC | Actions, schemes, generated C# class and debug overlay done ✅. Touch bindings come in Milestone 8. Rebinding overrides saved to and loaded from PlayerPrefs by `BindingOverrideStore` ✅ (no rebinding menu yet; that comes with the options screen). Live check with a real gamepad still to do |
+| 8 | Bootstrap scene + `Sandbox_Test` scene: flat ground, directional light, sky, reflection probe, a primitive placeholder block clearly labelled as placeholder, Cinemachine camera | PC | Scenes built from code by `ProjectSetup` and added to Build Settings ✅ |
+| 9 | Asset import workflow: import rules for FBX/GLB (scale 1 = 1 m, +Z forward), textures (PC vs Android compression), audio (music streamed, SFX decompressed) | PC | `Editor/ImportRules.cs` applies the settings by folder on first import ✅. Tests import generated audio and texture files and check their settings, and import a generated GLB through glTFast 6.22.0 and check 1 unit = 1 m with +Y up and +Z forward ✅. FBX/OBJ rules (scale 1 = 1 m, Blender axes baked) are written but only their path filter is tested. A real Blender export still to check |
+| 10 | Edit-mode tests: input asset loads, every action bound in every scheme, quality levels map to the right URP asset | PC | Tests pass in Test Runner ✅ (27 of 27, run through the Unity CLI) |
+| 11 | Windows development build from `Game/` | PC | Mono development build in `D:\SommyartGT\Build\Windows_Dev\`, 0 errors ✅. The player opens its window and loads Bootstrap then Sandbox_Test with no errors in the log; nobody has looked at the screen yet. First launch on this PC took about 90 s (low RAM); later launches about 10 s |
+| 12 | Update DEVLOG, commit, push (with approval) | Both | DEVLOG updated and committed locally on `milestone-1/unity-project` ✅. Not pushed yet; push and pull request wait for approval |
 
 ## Not in Milestone 1
 

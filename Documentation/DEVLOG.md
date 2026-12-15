@@ -9,3 +9,27 @@
 - Added the six approved brand reference images under `Documentation/References/`.
 - Not done yet: Unity project creation, URP, Input System, scenes, tests. See MILESTONE_1_PLAN.md steps 2–12.
 - Developer PC connected. Unity Hub, Unity Editor and Blender were not found in the standard install folders. Blender MCP is configured but Blender was not running. Hardware not yet checked.
+
+## 2026-12-15: Milestone 1 Unity project on the developer PC
+
+- Installed Unity 6000.7.0f1 (6.7 LTS) with Windows (IL2CPP, Mono) and Android (SDK, NDK, OpenJDK) support. Removed the WebGL and Documentation modules to free space on C:. Exact versions are in DEPENDENCIES.md.
+- Cloned the repository to `D:\SommyartGT` and created branch `milestone-1/unity-project`.
+- Created the URP project in `Game/` from the Universal 3D template and removed `Game/.gitkeep`. Packages: Input System 6.7.0 (set as the only active input handling), Cinemachine (built-in 6.7.0, Cinemachine 3 API), Splines 2.9.2, Test Framework 1.9.0.
+- Everything we own lives under `Assets/_SommyartGT/`. `Editor/ProjectSetup.cs` rebuilds the folder tree, render settings, quality levels and scenes from code, so the setup can be repeated.
+- Rendering: `URP_PC` and `URP_Mobile` pipeline assets; quality levels Low and Medium use URP_Mobile, High and Ultra use URP_PC; Editor default is Medium, Android default Medium; linear colour space; `GlobalPostProcess_Profile` (ACES tonemapping, light bloom, vignette).
+- Input: `SommyartGTControls.inputactions` with Driving and UI maps and Keyboard, Gamepad and Touch schemes, plus the generated `SommyartGTControls` C# class and an `InputDebugOverlay` that shows live values.
+- Scenes: `Bootstrap` (loads Sandbox_Test) and `Sandbox_Test` (ground, sun, sky, reflection probe, global volume, Cinemachine follow camera, a cube named `PLACEHOLDER_NotAVehicle`, input overlay). Both are in Build Settings.
+- Edit-mode tests: 27 of 27 pass, run through the Unity CLI. The first run had 1 failure (the generated wrapper's Dispose calls Object.Destroy in edit mode); fixed in the test.
+- Windows development build (Mono) to `D:\SommyartGT\Build\Windows_Dev\`: 0 errors, 0 warnings, 172 MB, about 11 minutes.
+- Not done: asset import presets (plan step 9), key rebinding saved to PlayerPrefs, a live gamepad check, the Play Mode visual check of quality switching, Blender version. Nothing pushed yet.
+
+## 2026-12-15 (later): PR #1 review fixes and import rules
+
+- Pushed `milestone-1/unity-project` and opened PR #1. Fixed the CodeRabbit review points:
+  - Setup asks to save open scenes before it changes anything. Cancel stops the whole command with nothing changed. Don't Save carries on without saving them, and the open scenes are replaced when the new scene is created. `CreateScenes` reports Completed, Cancelled or PartialWrite, and the regenerate menu item saves assets only when not cancelled. Existing scenes are kept unless "SommyartGT/Setup/Regenerate Baseline Scenes" is used. Both saves are checked, and a partial write is reported without touching Build Settings. Our scenes are merged into Build Settings instead of replacing the list.
+  - `InputDebugOverlay` records the last device from action callbacks instead of polling every frame.
+  - Tests check UI/Submit is bound for Keyboard and Gamepad.
+  - Removed the template's TutorialInfo folder and Readme asset (template boilerplate with a delete button).
+- Plan step 9: `Editor/ImportRules.cs` sets import options by folder under `Assets/_SommyartGT`, on first import only. Models: 1 unit = 1 m, Blender axes converted. Textures: PC high-quality compression up to 2048, Android ASTC 6x6 up to 1024, UI as sprites, `_Normal` files as normal maps. Audio: music streams, effects and engines decompress on load. Added glTFast 6.22.0 so GLB/glTF files import.
+- Key rebinding: `BindingOverrideStore` saves and loads binding overrides as JSON in PlayerPrefs; the overlay loads them on start.
+- Edit-mode tests: 41 of 41 pass. Editor console: 0 errors. Tests cover the audio and texture rules by importing generated files, and import a generated GLB to check metre scale and +Y up / +Z forward. The FBX scale and axis settings are not tested yet (only which paths the rules apply to).
