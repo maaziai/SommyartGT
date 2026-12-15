@@ -32,7 +32,7 @@ Transform:
   m_Children:
   - {fileID: 5488163234571902491}
   - {fileID: 5035475201823016531}
-  - {fileID: 3148731043711541928}
+  - {fileID: 8307589569701113327}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!114 &8799723220096525287
@@ -258,7 +258,7 @@ Light:
   m_LightUnit: 1
   m_LuxAtDistance: 1
   m_EnableSpotReflector: 1
---- !u!1 &8894000762340294079
+--- !u!1 &7917279460345733640
 GameObject:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -266,8 +266,8 @@ GameObject:
   m_PrefabAsset: {fileID: 0}
   serializedVersion: 6
   m_Component:
-  - component: {fileID: 3148731043711541928}
-  - component: {fileID: 929833111891517231}
+  - component: {fileID: 8307589569701113327}
+  - component: {fileID: 3032940688534043412}
   m_Layer: 0
   m_Name: Lamp
   m_TagString: Untagged
@@ -275,13 +275,13 @@ GameObject:
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
---- !u!4 &3148731043711541928
+--- !u!4 &8307589569701113327
 Transform:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 8894000762340294079}
+  m_GameObject: {fileID: 7917279460345733640}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: -1.8, y: 9.6, z: 0}
@@ -290,13 +290,13 @@ Transform:
   m_Children: []
   m_Father: {fileID: 8832320454233818782}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!108 &929833111891517231
+--- !u!108 &3032940688534043412
 Light:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 8894000762340294079}
+  m_GameObject: {fileID: 7917279460345733640}
   m_Enabled: 1
   serializedVersion: 13
   m_Type: 2

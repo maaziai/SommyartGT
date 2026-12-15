@@ -96,3 +96,12 @@
 - Career: six events on the Lagos track (Island Sprint, Lagoon Bridge Cup, Harmattan Haze, Rainy Season Run, Eko Night Lights, Grand Expressway Final) with rising difficulty, rain and night; each unlocks after enough podium finishes, and career rewards are double.
 - Credits: 1st to last place pay out after each race (none in Time Trial or Practice); best laps are saved per car.
 - Tests: four new menu tests press the real buttons: an engine upgrade spends the right credits and raises the level and power; buying the Zuma with 30,000 credits leaves 5,000; a chosen paint swatch is saved; the second career event is locked on a new save. Full run: edit-mode 91 of 91, play-mode 35 of 35.
+
+## 2026-12-15 (night): Milestone 7, audio
+
+- Branch `milestone-7/audio` (stacked on Milestone 6).
+- All sound effects are synthesised in code at start-up (`SynthBank`), so there are no third-party sound files: two engine loops (recorded at 2,500 and 6,000 rpm and crossfaded by rpm and load), tyre squeal from wheel slip, wind at speed, impacts and barrier scrapes, countdown beeps and a menu click.
+- `CarAudio` on every car (the player's own car a little louder), 3D positioned so you hear rivals passing. `RaceAudio` adds the countdown, pauses all game sound in the pause menu (menu clicks still play), and asks for race and results music. `MenuAudio` adds menu music and a click on every button.
+- Volumes: master, music, engines and effects sliders in Settings (saved). These scale the sources directly rather than through an Audio Mixer asset; one fewer asset to keep in step, same result for the player.
+- Music: `MusicPlayer` plays tracks from `Resources/Music/<cue>` (MainMenu, Garage, RaceDay, RaceNight, RaceWet, Results, Victory). **No music has been made yet.** The tracks are to come from Google Flow Music, which needs the person's sign-in and credits; until then the game is silent where music would play and never substitutes anything else.
+- Tests: synthesised clips are audible and do not clip; missing music stays silent without errors; in a race every car has car audio and an AI engine's pitch rises from 0.53 at idle to 0.86 at about 5,200 rpm. Full run: edit-mode 91 of 91, play-mode 38 of 38.

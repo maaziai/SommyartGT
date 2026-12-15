@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.IO;
+using SommyartGT.Audio;
 using SommyartGT.Environment;
 using SommyartGT.Racing;
 using SommyartGT.UI;
@@ -166,6 +167,7 @@ namespace SommyartGT.EditorTools
             race.AddComponent<RaceManager>().track = layout;
             race.AddComponent<RaceHud>();
             race.AddComponent<RaceScreens>();
+            race.AddComponent<RaceAudio>();
         }
 
         private static PhysicsMaterial BarrierPhysicsMaterial()
