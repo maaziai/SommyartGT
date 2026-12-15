@@ -17,6 +17,13 @@ namespace SommyartGT.EditorTools
     /// SommyartGT settings and folders from code so the setup is reviewable. Existing
     /// scenes are kept; use "Regenerate Baseline Scenes" to rebuild them.
     /// </summary>
+    public enum SceneSetupOutcome
+    {
+        Completed,
+        Cancelled,
+        PartialWrite
+    }
+
     public static class ProjectSetup
     {
         public const string Root = "Assets/_SommyartGT";
@@ -45,13 +52,20 @@ namespace SommyartGT.EditorTools
         [MenuItem("SommyartGT/Setup/Run Milestone 1 Setup")]
         public static string RunAll()
         {
+            // Setup ends by creating scenes, which replaces the open ones. Ask before changing anything.
+            if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())
+            {
+                return "Setup cancelled: nothing was changed";
+            }
+
             var log = new List<string>();
             log.Add(CreateFolders());
             log.Add(SetupInputWrapper());
             log.Add(SetupRendering());
             log.Add(SetupQualityLevels());
             log.Add(SetupPlayerSettings());
-            log.Add(CreateScenes());
+            CreateScenes(out string scenes, askToSave: false);
+            log.Add(scenes);
             AssetDatabase.SaveAssets();
             return string.Join("\n", log);
         }
@@ -214,8 +228,12 @@ namespace SommyartGT.EditorTools
         [MenuItem("SommyartGT/Setup/Regenerate Baseline Scenes")]
         public static void RegenerateBaselineScenes()
         {
-            Debug.Log(CreateScenes(regenerate: true));
-            AssetDatabase.SaveAssets();
+            SceneSetupOutcome outcome = CreateScenes(out string message, regenerate: true);
+            Debug.Log(message);
+            if (outcome != SceneSetupOutcome.Cancelled)
+            {
+                AssetDatabase.SaveAssets();
+            }
         }
 
         /// <summary>
@@ -223,12 +241,13 @@ namespace SommyartGT.EditorTools
         /// unless <paramref name="regenerate"/> is true (the "Regenerate Baseline Scenes" menu item).
         /// Our two scenes are merged into Build Settings; other scenes there are kept.
         /// </summary>
-        public static string CreateScenes(bool regenerate = false)
+        public static SceneSetupOutcome CreateScenes(out string message, bool regenerate = false, bool askToSave = true)
         {
             // Creating a scene replaces the open ones, so let the user save their work first.
-            if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())
+            if (askToSave && !EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())
             {
-                return "Scenes: skipped (open scenes have unsaved changes the user chose to keep)";
+                message = "Scenes: cancelled, nothing changed";
+                return SceneSetupOutcome.Cancelled;
             }
 
             var notes = new List<string>();
@@ -237,11 +256,13 @@ namespace SommyartGT.EditorTools
 
             if (!bootstrapOk || !sandboxOk)
             {
-                return $"Scenes: PARTIAL WRITE, Build Settings left unchanged ({string.Join("; ", notes)})";
+                message = $"Scenes: PARTIAL WRITE, Build Settings left unchanged ({string.Join("; ", notes)})";
+                return SceneSetupOutcome.PartialWrite;
             }
 
             MergeIntoBuildSettings(BootstrapScenePath, SandboxScenePath);
-            return $"Scenes: {string.Join("; ", notes)}; both in Build Settings";
+            message = $"Scenes: {string.Join("; ", notes)}; both in Build Settings";
+            return SceneSetupOutcome.Completed;
         }
 
         private static bool EnsureScene(string path, bool regenerate, System.Func<bool> create, List<string> notes)

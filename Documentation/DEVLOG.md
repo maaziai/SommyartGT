@@ -26,7 +26,7 @@
 ## 2026-12-15 (later): PR #1 review fixes and import rules
 
 - Pushed `milestone-1/unity-project` and opened PR #1. Fixed the CodeRabbit review points:
-  - `ProjectSetup.CreateScenes` asks to save open scenes first. Cancel stops setup. Don't Save carries on without saving them, and the open scenes are replaced when the new scene is created. Existing scenes are kept unless "SommyartGT/Setup/Regenerate Baseline Scenes" is used. Both saves are checked, and a partial write is reported without touching Build Settings. Our scenes are merged into Build Settings instead of replacing the list.
+  - Setup asks to save open scenes before it changes anything. Cancel stops the whole command with nothing changed. Don't Save carries on without saving them, and the open scenes are replaced when the new scene is created. `CreateScenes` reports Completed, Cancelled or PartialWrite, and the regenerate menu item saves assets only when not cancelled. Existing scenes are kept unless "SommyartGT/Setup/Regenerate Baseline Scenes" is used. Both saves are checked, and a partial write is reported without touching Build Settings. Our scenes are merged into Build Settings instead of replacing the list.
   - `InputDebugOverlay` records the last device from action callbacks instead of polling every frame.
   - Tests check UI/Submit is bound for Keyboard and Gamepad.
   - Removed the template's TutorialInfo folder and Readme asset (template boilerplate with a delete button).
