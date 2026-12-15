@@ -3,6 +3,7 @@
     "rootNamespace": "SommyartGT.Tests.EditMode",
     "references": [
         "SommyartGT.Runtime",
+        "SommyartGT.Editor",
         "Unity.InputSystem",
         "UnityEngine.TestRunner",
         "UnityEditor.TestRunner"
