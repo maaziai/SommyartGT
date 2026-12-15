@@ -148,7 +148,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 64d714cb6c1ced3498b81b5138591258, type: 3}
   m_Name: 
   m_EditorClassIdentifier: SommyartGT.Runtime::SommyartGT.Core.SceneLoader
-  sceneToLoad: Sandbox_Test
+  sceneToLoad: MainMenu
 --- !u!4 &852965514
 Transform:
   m_ObjectHideFlags: 0

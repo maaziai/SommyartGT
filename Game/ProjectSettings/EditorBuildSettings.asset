@@ -17,5 +17,8 @@ EditorBuildSettings:
   - enabled: 1
     path: Assets/_SommyartGT/Scenes/Track_LagosGrandExpressway.unity
     guid: cb7485d24e8b0c84d99a7cece9356662
+  - enabled: 1
+    path: Assets/_SommyartGT/Scenes/MainMenu.unity
+    guid: caa042d7a5b243c4da5617eb6f69b877
   m_configObjects:
     com.unity.input.settings.actions: {fileID: -944628639613478452, guid: 052faaac586de48259a63d0c4782560b, type: 3}
