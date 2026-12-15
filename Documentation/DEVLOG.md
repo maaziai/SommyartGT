@@ -9,3 +9,16 @@
 - Added the six approved brand reference images under `Documentation/References/`.
 - Not done yet: Unity project creation, URP, Input System, scenes, tests. See MILESTONE_1_PLAN.md steps 2–12.
 - Developer PC connected. Unity Hub, Unity Editor and Blender were not found in the standard install folders. Blender MCP is configured but Blender was not running. Hardware not yet checked.
+
+## 2026-12-15: Milestone 1 Unity project on the developer PC
+
+- Installed Unity 6000.7.0f1 (6.7 LTS) with Windows (IL2CPP, Mono) and Android (SDK, NDK, OpenJDK) support. Removed the WebGL and Documentation modules to free space on C:. Exact versions are in DEPENDENCIES.md.
+- Cloned the repository to `D:\SommyartGT` and created branch `milestone-1/unity-project`.
+- Created the URP project in `Game/` from the Universal 3D template and removed `Game/.gitkeep`. Packages: Input System 6.7.0 (set as the only active input handling), Cinemachine (built-in 6.7.0, Cinemachine 3 API), Splines 2.9.2, Test Framework 1.9.0.
+- Everything we own lives under `Assets/_SommyartGT/`. `Editor/ProjectSetup.cs` rebuilds the folder tree, render settings, quality levels and scenes from code, so the setup can be repeated.
+- Rendering: `URP_PC` and `URP_Mobile` pipeline assets; quality levels Low and Medium use URP_Mobile, High and Ultra use URP_PC; Editor default is Medium, Android default Medium; linear colour space; `GlobalPostProcess_Profile` (ACES tonemapping, light bloom, vignette).
+- Input: `SommyartGTControls.inputactions` with Driving and UI maps and Keyboard, Gamepad and Touch schemes, plus the generated `SommyartGTControls` C# class and an `InputDebugOverlay` that shows live values.
+- Scenes: `Bootstrap` (loads Sandbox_Test) and `Sandbox_Test` (ground, sun, sky, reflection probe, global volume, Cinemachine follow camera, a cube named `PLACEHOLDER_NotAVehicle`, input overlay). Both are in Build Settings.
+- Edit-mode tests: 27 of 27 pass, run through the Unity CLI. The first run had 1 failure (the generated wrapper's Dispose calls Object.Destroy in edit mode); fixed in the test.
+- Windows development build (Mono) to `D:\SommyartGT\Build\Windows_Dev\`: 0 errors, 0 warnings, 172 MB, about 11 minutes.
+- Not done: asset import presets (plan step 9), key rebinding saved to PlayerPrefs, a live gamepad check, the Play Mode visual check of quality switching, Blender version. Nothing pushed yet.
