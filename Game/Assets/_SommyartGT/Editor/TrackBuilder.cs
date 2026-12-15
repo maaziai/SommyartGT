@@ -1,0 +1,325 @@
+﻿using System;
+using System.Collections.Generic;
+using System.IO;
+using SommyartGT.Environment;
+using SommyartGT.Racing;
+using SommyartGT.Vehicles;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using UnityEngine.Rendering;
+using UnityEngine.SceneManagement;
+
+namespace SommyartGT.EditorTools
+{
+    /// <summary>
+    /// Builds the Lagos Grand Expressway scene from the Blender export
+    /// (Art/Environments/Lagos: LagosGrandExpressway.glb, .json, Props.glb): URP materials,
+    /// static mesh colliders on the road, shoulders and barriers, prop prefabs placed from the
+    /// JSON, the TrackLayout (centre line, grid), checkpoints, lighting, weather and water.
+    /// </summary>
+    public static class TrackBuilder
+    {
+        public const string ArtDir = ProjectSetup.Root + "/Art/Environments/Lagos";
+        public const string GlbPath = ArtDir + "/LagosGrandExpressway.glb";
+        public const string JsonPath = ArtDir + "/LagosGrandExpressway.json";
+        public const string PropsGlbPath = ArtDir + "/Props.glb";
+        public const string ScenePath = ProjectSetup.ScenesDir + "/Track_LagosGrandExpressway.unity";
+        public const string PropPrefabDir = ProjectSetup.Root + "/Prefabs/Environment";
+        public const string MatDir = ProjectSetup.Root + "/Materials/Environment";
+        public const string TexDir = ProjectSetup.Root + "/Art/Textures/Environment";
+
+        [Serializable]
+        private class PropData { public string type; public float[] position; public float yaw; }
+        [Serializable]
+        private class GridData { public float[] position; public float yaw; }
+        [Serializable]
+        private class TrackJson
+        {
+            public string name; public string id; public float lengthMetres; public float roadWidth;
+            public float drivableHalfWidth; public float[] centre; public GridData[] grid; public PropData[] props;
+        }
+
+        [MenuItem("SommyartGT/Scenes/Rebuild Lagos Grand Expressway")]
+        public static string Build()
+        {
+            var glb = AssetDatabase.LoadAssetAtPath<GameObject>(GlbPath);
+            var json = AssetDatabase.LoadAssetAtPath<TextAsset>(JsonPath);
+            if (glb == null || json == null) return $"Track: missing {GlbPath} or {JsonPath}";
+            TrackJson data = JsonUtility.FromJson<TrackJson>(json.text);
+
+            Dictionary<string, Material> mats = EnsureMaterials();
+            Dictionary<string, GameObject> props = EnsurePropPrefabs(mats);
+
+            Scene scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+            Light sun = SceneKit.AddSunSkyAndVolume(new Vector3(42f, -60f, 0f), 1.7f, new Color(1f, 0.93f, 0.8f));
+            RenderSettings.fogStartDistance = 300f;
+            RenderSettings.fogEndDistance = 1600f;
+            RenderSettings.fogColor = new Color(0.78f, 0.78f, 0.74f);   // light harmattan haze
+
+            // Track geometry.
+            var track = (GameObject)PrefabUtility.InstantiatePrefab(glb);
+            track.name = "LagosGrandExpressway";
+            int colliders = 0;
+            foreach (MeshRenderer r in track.GetComponentsInChildren<MeshRenderer>(true))
+            {
+                Material[] slots = r.sharedMaterials;
+                for (int i = 0; i < slots.Length; i++)
+                {
+                    string key = slots[i] != null ? slots[i].name : "";
+                    if (mats.TryGetValue(key, out Material m)) slots[i] = m;
+                }
+                r.sharedMaterials = slots;
+                GameObject go = r.gameObject;
+                GameObjectUtility.SetStaticEditorFlags(go, StaticEditorFlags.BatchingStatic | StaticEditorFlags.OccluderStatic
+                                                            | StaticEditorFlags.OccludeeStatic | StaticEditorFlags.ReflectionProbeStatic);
+                string n = go.name;
+                bool solid = n.StartsWith("ROAD_") || n.StartsWith("SHOULDER_") || n.StartsWith("BARRIER_")
+                             || n.StartsWith("GROUND_") || n.StartsWith("CONCRETE_") || n.StartsWith("KERB_");
+                if (solid)
+                {
+                    var mc = go.AddComponent<MeshCollider>();
+                    mc.sharedMaterial = n.StartsWith("BARRIER_") ? BarrierPhysicsMaterial() : null;
+                    colliders++;
+                }
+                if (n.StartsWith("BLD_"))
+                {
+                    go.AddComponent<MeshCollider>();   // buildings are solid too (far from the road)
+                    r.shadowCastingMode = ShadowCastingMode.On;
+                }
+                if (n.StartsWith("ROAD_") || n.StartsWith("SHOULDER_") || n.StartsWith("GROUND_") || n.StartsWith("WATER_")
+                    || n.StartsWith("KERB_") || n.StartsWith("DECOR_Start"))
+                {
+                    r.shadowCastingMode = ShadowCastingMode.Off;
+                }
+                if (n.StartsWith("ROAD_") || n.StartsWith("SHOULDER_") || n.StartsWith("KERB_")) go.tag = "Untagged";
+            }
+
+            // Props from the JSON.
+            var propRoot = new GameObject("Props").transform;
+            int placed = 0;
+            foreach (PropData p in data.props)
+            {
+                if (!props.TryGetValue(p.type, out GameObject prefab)) continue;
+                var inst = (GameObject)PrefabUtility.InstantiatePrefab(prefab, propRoot);
+                inst.transform.SetPositionAndRotation(new Vector3(p.position[0], p.position[1], p.position[2]),
+                    Quaternion.Euler(0f, p.yaw, 0f));
+                GameObjectUtility.SetStaticEditorFlags(inst, StaticEditorFlags.BatchingStatic);
+                placed++;
+            }
+            SetBillboardArt(propRoot);
+
+            // Racing line and grid.
+            var layoutGo = new GameObject("TrackLayout");
+            var layout = layoutGo.AddComponent<TrackLayout>();
+            layout.trackId = data.id;
+            layout.displayName = data.name;
+            layout.roadWidth = data.roadWidth;
+            layout.drivableHalfWidth = data.drivableHalfWidth;
+            layout.centre = new Vector3[data.centre.Length / 3];
+            for (int i = 0; i < layout.centre.Length; i++)
+            {
+                layout.centre[i] = new Vector3(data.centre[i * 3], data.centre[i * 3 + 1], data.centre[i * 3 + 2]);
+            }
+            layout.grid = new TrackLayout.GridSlot[data.grid.Length];
+            for (int i = 0; i < data.grid.Length; i++)
+            {
+                layout.grid[i] = new TrackLayout.GridSlot
+                {
+                    position = new Vector3(data.grid[i].position[0], data.grid[i].position[1], data.grid[i].position[2]),
+                    yaw = data.grid[i].yaw
+                };
+            }
+            layout.Build();
+
+            // Weather, water and night lighting hooks.
+            var envGo = new GameObject("Environment");
+            var weather = envGo.AddComponent<WeatherController>();
+            weather.sun = sun;
+            weather.roadMaterial = mats["Road"];
+            weather.shoulderMaterial = mats["Shoulder"];
+            foreach (Transform t in track.GetComponentsInChildren<Transform>(true))
+            {
+                if (t.name.StartsWith("WATER_")) t.gameObject.AddComponent<WaterSurface>();
+            }
+
+            Camera cam = SceneKit.AddMainCamera(layout.grid.Length > 0 ? layout.grid[0].position + new Vector3(0f, 3f, 0f) : Vector3.up * 3f);
+            cam.farClipPlane = 1800f;
+
+            AddRaceSystems(layout, cam);
+
+            bool saved = EditorSceneManager.SaveScene(scene, ScenePath);
+            DriveTestSceneBuilder.AddToBuildSettings(ScenePath);
+            return saved
+                ? $"Track: {ScenePath} saved; {layout.centre.Length} samples, {layout.Length:0} m lap, {colliders} colliders, {placed} props"
+                : "Track: FAILED to save scene";
+        }
+
+        /// <summary>Free driving on the track: the hero car on pole with the drive-test controls.</summary>
+        private static void AddRaceSystems(TrackLayout layout, Camera cam)
+        {
+            GameObject prefab = VehicleCatalog.Load().Get("SGT_Vanguard").prefab;
+            var hero = (GameObject)PrefabUtility.InstantiatePrefab(prefab);
+            TrackLayout.GridSlot pole = layout.grid[0];
+            hero.transform.SetPositionAndRotation(pole.position + Vector3.up * 0.4f, Quaternion.Euler(0f, pole.yaw, 0f));
+            var session = new GameObject("DriveSession").AddComponent<DriveTestSession>();
+            session.car = hero.GetComponent<VehicleController>();
+            session.outputCamera = cam;
+        }
+
+        private static PhysicsMaterial BarrierPhysicsMaterial()
+        {
+            string path = ProjectSetup.Root + "/Settings/Physics/PM_Barrier.asset";
+            var pm = AssetDatabase.LoadAssetAtPath<PhysicsMaterial>(path);
+            if (pm != null) return pm;
+            pm = new PhysicsMaterial("PM_Barrier")
+            {
+                dynamicFriction = 0.15f, staticFriction = 0.2f, bounciness = 0.1f,
+                frictionCombine = PhysicsMaterialCombine.Minimum
+            };
+            AssetDatabase.CreateAsset(pm, path);
+            return pm;
+        }
+
+        private static Dictionary<string, Material> EnsureMaterials()
+        {
+            Directory.CreateDirectory(Path.Combine(Path.GetDirectoryName(Application.dataPath), TexDir));
+            Texture2D road = TextureGen.Ensure(TexDir + "/T_Road_Lagos_BaseColor.png", 512, 1024, TextureGen.Road);
+            Texture2D asphaltN = TextureGen.Ensure(TexDir + "/T_Asphalt_Normal.png", 256, 256, TextureGen.AsphaltNormal, normalMap: true);
+            Texture2D concrete = TextureGen.Ensure(TexDir + "/T_Concrete_BaseColor.png", 256, 256, TextureGen.Concrete);
+            Texture2D grass = TextureGen.Ensure(TexDir + "/T_Ground_BaseColor.png", 256, 256, TextureGen.Ground);
+            Texture2D windows = TextureGen.Ensure(TexDir + "/T_Windows_BaseColor.png", 256, 256, TextureGen.Windows);
+
+            return new Dictionary<string, Material>
+            {
+                ["Road"] = MaterialLibrary.Lit(MatDir + "/M_Road_Lagos.mat", Color.white, 0f, 0.18f, baseMap: road, normalMap: asphaltN),
+                ["Shoulder"] = MaterialLibrary.Lit(MatDir + "/M_Shoulder.mat", new Color(0.78f, 0.78f, 0.76f), 0f, 0.1f, baseMap: concrete, tiling: new Vector2(1f, 4f)),
+                ["Barrier"] = MaterialLibrary.Lit(MatDir + "/M_JerseyBarrier.mat", new Color(0.92f, 0.92f, 0.9f), 0f, 0.12f, baseMap: concrete),
+                ["Concrete"] = MaterialLibrary.Lit(MatDir + "/M_Concrete_Bridge.mat", new Color(0.8f, 0.8f, 0.78f), 0f, 0.1f, baseMap: concrete, tiling: new Vector2(4f, 4f)),
+                ["Ground"] = MaterialLibrary.Lit(MatDir + "/M_Ground_Lagos.mat", Color.white, 0f, 0.05f, baseMap: grass),
+                ["Sand"] = MaterialLibrary.Lit(MatDir + "/M_Sand.mat", new Color(0.66f, 0.58f, 0.42f), 0f, 0.1f),
+                ["Water"] = MaterialLibrary.Lit(MatDir + "/M_Lagoon_Water.mat", new Color(0.05f, 0.2f, 0.24f), 0.1f, 0.94f),
+                ["Kerb"] = MaterialLibrary.Lit(MatDir + "/M_Kerb_Red.mat", new Color(0.78f, 0.08f, 0.07f), 0f, 0.35f),
+                ["Paint_White"] = MaterialLibrary.Lit(MatDir + "/M_Paint_White.mat", new Color(0.92f, 0.92f, 0.92f), 0f, 0.4f),
+                ["Paint_Black"] = MaterialLibrary.Lit(MatDir + "/M_Paint_Black.mat", new Color(0.03f, 0.03f, 0.03f), 0f, 0.4f),
+                ["Paint_Green"] = MaterialLibrary.Lit(MatDir + "/M_Paint_NigerianGreen.mat", new Color(0f, 0.45f, 0.2f), 0f, 0.4f),
+                ["Paint_Red"] = MaterialLibrary.Lit(MatDir + "/M_Paint_Red.mat", new Color(0.8f, 0.06f, 0.05f), 0f, 0.4f),
+                ["Paint_Yellow"] = MaterialLibrary.Lit(MatDir + "/M_Paint_DanfoYellow.mat", new Color(0.96f, 0.72f, 0.04f), 0.1f, 0.5f),
+                ["BuildingA"] = MaterialLibrary.Lit(MatDir + "/M_Building_Sandstone.mat", new Color(0.82f, 0.78f, 0.7f), 0f, 0.15f, baseMap: concrete, tiling: new Vector2(3f, 3f)),
+                ["BuildingB"] = MaterialLibrary.Lit(MatDir + "/M_Building_BlueGlass.mat", new Color(0.35f, 0.5f, 0.6f), 0.6f, 0.85f),
+                ["BuildingC"] = MaterialLibrary.Lit(MatDir + "/M_Building_White.mat", new Color(0.9f, 0.89f, 0.86f), 0f, 0.2f, baseMap: concrete, tiling: new Vector2(3f, 3f)),
+                ["BuildingD"] = MaterialLibrary.Lit(MatDir + "/M_Building_Terracotta.mat", new Color(0.62f, 0.38f, 0.26f), 0f, 0.15f),
+                ["Windows"] = MaterialLibrary.Lit(MatDir + "/M_Building_Windows.mat", Color.white, 0.5f, 0.9f, baseMap: windows, tiling: new Vector2(8f, 1f),
+                    emission: new Color(0.25f, 0.22f, 0.15f)),
+                ["Metal"] = MaterialLibrary.Lit(MatDir + "/M_Metal_Galvanised.mat", new Color(0.62f, 0.63f, 0.65f), 0.9f, 0.45f),
+                ["Gold"] = MaterialLibrary.Lit(MatDir + "/M_Gold.mat", new Color(0.83f, 0.65f, 0.2f), 1f, 0.7f),
+                ["Lamp"] = MaterialLibrary.Lit(MatDir + "/M_StreetLamp.mat", new Color(1f, 0.92f, 0.75f), 0f, 0.8f, emission: new Color(1f, 0.82f, 0.55f) * 0.5f),
+                ["Bark"] = MaterialLibrary.Lit(MatDir + "/M_PalmBark.mat", new Color(0.4f, 0.3f, 0.2f), 0f, 0.1f),
+                ["Leaves"] = MaterialLibrary.Lit(MatDir + "/M_PalmLeaves.mat", new Color(0.16f, 0.42f, 0.12f), 0f, 0.25f),
+                ["BillboardPanel"] = MaterialLibrary.Lit(MatDir + "/M_Billboard_Default.mat", Color.white, 0f, 0.3f),
+                ["Glass"] = MaterialLibrary.Lit(MatDir + "/M_VehicleGlass_Dark.mat", new Color(0.05f, 0.07f, 0.08f), 0.2f, 0.95f),
+                ["Tyre"] = MaterialLibrary.Lit(MatDir + "/M_Tyre_Prop.mat", new Color(0.03f, 0.03f, 0.03f), 0f, 0.1f),
+            };
+        }
+
+        private static Dictionary<string, GameObject> EnsurePropPrefabs(Dictionary<string, Material> mats)
+        {
+            var result = new Dictionary<string, GameObject>();
+            var kit = AssetDatabase.LoadAssetAtPath<GameObject>(PropsGlbPath);
+            if (kit == null) return result;
+            Directory.CreateDirectory(Path.Combine(Path.GetDirectoryName(Application.dataPath), PropPrefabDir));
+            foreach (Transform child in kit.transform)
+            {
+                var mf = child.GetComponent<MeshFilter>();
+                if (mf == null) continue;
+                var go = new GameObject("PF_" + child.name);
+                // Copy the mesh and children (sign lettering) without the kit's spread-out offsets.
+                var copy = UnityEngine.Object.Instantiate(child.gameObject, go.transform);
+                copy.name = child.name;
+                copy.transform.localPosition = Vector3.zero;
+                foreach (Renderer r in copy.GetComponentsInChildren<Renderer>(true))
+                {
+                    Material[] slots = r.sharedMaterials;
+                    for (int i = 0; i < slots.Length; i++)
+                    {
+                        if (slots[i] != null && mats.TryGetValue(slots[i].name, out Material m)) slots[i] = m;
+                    }
+                    r.sharedMaterials = slots;
+                }
+                Bounds b = mf.sharedMesh.bounds;
+                if (child.name == "Cone")
+                {
+                    var rb = go.AddComponent<Rigidbody>();
+                    rb.mass = 3f;
+                    var cc = go.AddComponent<CapsuleCollider>();
+                    cc.center = new Vector3(0f, 0.36f, 0f); cc.height = 0.72f; cc.radius = 0.16f;
+                }
+                else
+                {
+                    var bc = copy.AddComponent<BoxCollider>();
+                    bc.center = b.center;
+                    bc.size = child.name == "PalmTree" || child.name == "StreetLight" ? new Vector3(0.5f, b.size.y, 0.5f) : b.size;
+                    if (child.name == "SignGantry" || child.name == "StreetLight") bc.enabled = false;   // only their poles matter
+                }
+                if (child.name == "StreetLight") AddLampLights(go);
+                string path = $"{PropPrefabDir}/PF_{child.name}.prefab";
+                result[child.name] = PrefabUtility.SaveAsPrefabAsset(go, path);
+                UnityEngine.Object.DestroyImmediate(go);
+            }
+            return result;
+        }
+
+        private static void AddLampLights(GameObject light)
+        {
+            // Point lights for night races; StreetLightGroup switches them on with the headlights.
+            foreach (float s in new[] { 1.8f, -1.8f })
+            {
+                var l = new GameObject("Lamp").AddComponent<Light>();
+                l.transform.SetParent(light.transform, false);
+                l.transform.localPosition = new Vector3(s, 9.6f, 0f);
+                l.type = LightType.Point;
+                l.range = 22f;
+                l.intensity = 0f;
+                l.color = new Color(1f, 0.8f, 0.55f);
+                l.shadows = LightShadows.None;
+            }
+            light.AddComponent<StreetLamp>();
+        }
+
+        private static void SetBillboardArt(Transform props)
+        {
+            string[] files = { "key-art-banner.png", "logo-primary.png" };
+            int k = 0;
+            foreach (Transform t in props)
+            {
+                if (!t.name.StartsWith("PF_Billboard")) continue;
+                Texture2D tex = BillboardTexture(files[k++ % files.Length]);
+                if (tex == null) continue;
+                string matPath = $"{MatDir}/M_Billboard_{Path.GetFileNameWithoutExtension(tex.name)}.mat";
+                Material m = MaterialLibrary.Lit(matPath, Color.white, 0f, 0.35f, baseMap: tex, emission: new Color(0.25f, 0.25f, 0.25f));
+                m.SetTexture("_EmissionMap", tex);
+                foreach (Renderer r in t.GetComponentsInChildren<Renderer>())
+                {
+                    Material[] slots = r.sharedMaterials;
+                    for (int i = 0; i < slots.Length; i++)
+                    {
+                        if (slots[i] != null && slots[i].name == "M_Billboard_Default") slots[i] = m;
+                    }
+                    r.sharedMaterials = slots;
+                }
+            }
+        }
+
+        private static Texture2D BillboardTexture(string file)
+        {
+            string target = $"{TexDir}/T_Billboard_{Path.GetFileNameWithoutExtension(file)}.png";
+            var existing = AssetDatabase.LoadAssetAtPath<Texture2D>(target);
+            if (existing != null) return existing;
+            string source = Path.Combine(Path.GetDirectoryName(Path.GetDirectoryName(Application.dataPath)), "Documentation", "References", file);
+            if (!File.Exists(source)) return null;
+            File.Copy(source, Path.Combine(Path.GetDirectoryName(Application.dataPath), target), true);
+            AssetDatabase.ImportAsset(target);
+            return AssetDatabase.LoadAssetAtPath<Texture2D>(target);
+        }
+    }
+}
