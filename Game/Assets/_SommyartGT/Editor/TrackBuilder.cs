@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using SommyartGT.Environment;
 using SommyartGT.Racing;
+using SommyartGT.UI;
 using SommyartGT.Vehicles;
 using UnityEditor;
 using UnityEditor.SceneManagement;
@@ -155,16 +156,16 @@ namespace SommyartGT.EditorTools
                 : "Track: FAILED to save scene";
         }
 
-        /// <summary>Free driving on the track: the hero car on pole with the drive-test controls.</summary>
+        /// <summary>
+        /// Race systems: the race manager spawns players and AI from RaceSession, with the HUD,
+        /// pause and results screens. Playing the scene straight from the editor gives a quick race.
+        /// </summary>
         private static void AddRaceSystems(TrackLayout layout, Camera cam)
         {
-            GameObject prefab = VehicleCatalog.Load().Get("SGT_Vanguard").prefab;
-            var hero = (GameObject)PrefabUtility.InstantiatePrefab(prefab);
-            TrackLayout.GridSlot pole = layout.grid[0];
-            hero.transform.SetPositionAndRotation(pole.position + Vector3.up * 0.4f, Quaternion.Euler(0f, pole.yaw, 0f));
-            var session = new GameObject("DriveSession").AddComponent<DriveTestSession>();
-            session.car = hero.GetComponent<VehicleController>();
-            session.outputCamera = cam;
+            var race = new GameObject("Race");
+            race.AddComponent<RaceManager>().track = layout;
+            race.AddComponent<RaceHud>();
+            race.AddComponent<RaceScreens>();
         }
 
         private static PhysicsMaterial BarrierPhysicsMaterial()
