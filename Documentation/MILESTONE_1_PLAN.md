@@ -7,7 +7,7 @@ Goal: a clean Unity project that opens without errors, renders through URP on PC
 | # | Step | Where | Done when |
 | --- | --- | --- | --- |
 | 1 | Repository layout, `.gitignore`, `.gitattributes` (LFS), docs | Cloud | Committed on `milestone-1-foundation` ✅ |
-| 2 | Check Unity Hub, Unity 6.7 LTS, Blender and hardware on the PC | PC | Versions written into DEPENDENCIES.md ✅ (Unity, modules, hardware; Blender still to confirm) |
+| 2 | Check Unity Hub, Unity 6.7 LTS, Blender and hardware on the PC | PC | Versions written into DEPENDENCIES.md ✅ (Unity, modules, hardware, Blender 5.3.1) |
 | 3 | Create the Unity project in `Game/` from the **Universal 3D** template | PC | Project opens, console clean ✅ |
 | 4 | Create the `Game/Assets` folder tree (section 9 of the brief), under `Assets/_SommyartGT/` so third-party packages never mix with ours | PC | Folders committed with `.meta` files ✅ (empty folders hold a `.gitkeep`) |
 | 5 | URP: `URP_PC` and `URP_Mobile` pipeline assets, four quality levels (Low, Medium, High, Ultra) mapped to them; linear colour space; post-processing volume profile | PC | Mapping verified by edit-mode tests ✅. Visual check of switching levels in Play Mode still to do in the Editor window |

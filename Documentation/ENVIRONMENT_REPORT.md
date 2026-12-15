@@ -19,7 +19,7 @@ Checked 14 December 2026.
 | Device | Windows x64 (`desktop-hfrvbd2`), connected to the project |
 | Browser | Chrome, connected through Claude in Chrome |
 | Unity Hub / Unity Editor | **Not found** in Program Files, Program Files (x86) or AppData\Local\Programs |
-| Blender | **Not found** in those folders. A Blender MCP connection is configured on the PC but Blender is not running (no answer on localhost:9876) |
+| Blender | **Not found** in those folders. A Blender MCP connection is configured on the PC but Blender is not running (no answer on localhost:9876). *Update 15 Dec 2026: Blender 5.3.1 installed in `C:\Program Files\Blender Foundation\Blender 5.3`; runs headless from scripts.* |
 | Git, Node.js, VS Code, Visual Studio, Android folder | Present (folder names seen) |
 | Hardware (CPU, RAM, GPU, disk) | **Not checked yet.** Needs a command run on the PC; an Intel graphics profile folder suggests Intel graphics, which matters for Unity performance |
 
