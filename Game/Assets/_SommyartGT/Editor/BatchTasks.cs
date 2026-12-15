@@ -17,6 +17,19 @@ namespace SommyartGT.EditorTools
             Debug.Log(DriveTestSceneBuilder.Build());
         });
 
+        public static void BuildTrack() => Run("BuildTrack", () =>
+        {
+            AssetDatabase.Refresh();
+            Report(TrackBuilder.Build());
+        });
+
+        /// <summary>Logs a builder's summary and fails the task if it reports a problem.</summary>
+        private static void Report(string summary)
+        {
+            Debug.Log(summary);
+            if (summary.Contains("FAILED") || summary.Contains("missing")) throw new Exception(summary);
+        }
+
         private static void Run(string name, Action action)
         {
             try
