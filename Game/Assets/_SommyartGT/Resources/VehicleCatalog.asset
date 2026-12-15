@@ -1,0 +1,30 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: eee336e35aee7a441b96c2af3a01d7b0, type: 3}
+  m_Name: VehicleCatalog
+  m_EditorClassIdentifier: SommyartGT.Runtime::SommyartGT.Vehicles.VehicleCatalog
+  cars:
+  - spec: {fileID: 11400000, guid: f6035bb1c0bdd0e48be269ffdf3a6619, type: 2}
+    prefab: {fileID: 551182541922128120, guid: 15404d538534fed47a79ee9540d15b69, type: 3}
+    preview: {fileID: 0}
+  - spec: {fileID: 11400000, guid: b5d51eecea35e99469e64069e5764134, type: 2}
+    prefab: {fileID: 2420420010602783950, guid: dedfb712dbd81b440bcf17fa8042ef7f, type: 3}
+    preview: {fileID: 0}
+  - spec: {fileID: 11400000, guid: b90e6a5016be03641a2eb75f311baef9, type: 2}
+    prefab: {fileID: 379610420720313356, guid: 44e13bafbc72a7b459ece6bf42db6f4c, type: 3}
+    preview: {fileID: 0}
+  - spec: {fileID: 11400000, guid: 5264a92b2097e1145835a3e282fa054b, type: 2}
+    prefab: {fileID: 6152931707532642418, guid: 7b4c85686c292cd4cb5c6e6ac6bc0532, type: 3}
+    preview: {fileID: 0}
+  - spec: {fileID: 11400000, guid: 092385cae85dd1141b85501d4533936b, type: 2}
+    prefab: {fileID: 8217834695535608620, guid: d3c578cb555f088448a6eff75a7884d3, type: 3}
+    preview: {fileID: 0}

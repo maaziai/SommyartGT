@@ -11,5 +11,8 @@ EditorBuildSettings:
   - enabled: 1
     path: Assets/_SommyartGT/Scenes/Sandbox_Test.unity
     guid: a211fcfba1afd3f47984346e4c132cda
+  - enabled: 1
+    path: Assets/_SommyartGT/Scenes/Drive_Test.unity
+    guid: 93077e7b54336914c91ece5c78966c03
   m_configObjects:
     com.unity.input.settings.actions: {fileID: -944628639613478452, guid: 052faaac586de48259a63d0c4782560b, type: 3}

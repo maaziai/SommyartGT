@@ -43,3 +43,15 @@
 - Measured in Unity, world space: FBX and GLB both 1.8000 x 1.4000 x 4.0000 m, base at y = 0, front at +Z, left wheels on -X, no rotations on the FBX objects.
 - Edit-mode tests: 48 of 48 pass (7 new in `PipelineExportTests`). Editor console: 0 errors.
 - Still open: a live gamepad check.
+
+## 2026-12-15 (evening): Milestone 2, first drivable cars
+
+- Work on `milestone-2/first-vehicle`. The person asked to build all remaining milestones without further questions.
+- `Tools/Blender/build_car.py` builds five original fictional cars headless in Blender 5.3.1: SGT Vanguard (hero GT, red), SGT EkoR (AWD coupe, blue), SGT Zuma (rear-engine, silver), SGT Harmattan (mid-engine, orange), SGT Naija GT (track car, green). No real brands or shapes are copied. Each has separate wheels (tyre, rim, caliper), body, glass, trim, lights, mirrors, lip and wing spoilers, interior and steering wheel, a convex `COL_Body` hull under 255 triangles and an LOD1 body. About 21k triangles each. Renders in `Documentation/Renders/`.
+- `Editor/VehicleFactory.cs` (menu and batch `BatchTasks.BuildVehicles`) turns the GLBs into prefabs: URP Lit materials, WheelColliders at the hubs, convex body collider, LODGroup, camera points, `VehicleSpec` assets with per-car engines, gears and handling, and `Resources/VehicleCatalog`.
+- Driving model (`VehicleController`): torque curves, clutch and gearbox (auto or manual, shift gap, kickdown, reverse by holding brake when stopped), limited-slip differential, FWD/RWD/AWD, brake bias, handbrake, speed-sensitive steering with Ackermann, suspension from ride frequency and damping ratio, anti-roll bars, drag, rolling resistance and downforce, ABS, traction control and stability control (each switchable), and impact damage.
+- Cameras with Cinemachine 3: chase, far chase, bonnet, bumper and cockpit, switched with C (or gamepad Y). `PlayerVehicleInput` reads the Input System per player and scheme.
+- `Scenes/Drive_Test.unity`: 2 km test ground with grid texture, cones, slalom, skidpad, ramp and a wall. Keys: arrows drive, Space handbrake, E/Q shift, M auto/manual, R reset, C camera.
+- First full test run: 92 of 100 passed. Fixed: the collision hull's renderer was left on the prefab (now removed), Zuma and Harmattan were geared for 385 to 403 km/h (now about 350), and the turning test wrapped past 180 degrees on a tight circle (now sums yaw each step).
+- Final run: edit-mode 79 of 79, play-mode 21 of 21. Every car settles on its suspension, reaches 95 to 112 km/h in 4 s, brakes from there in 22 to 29 m (1.5 to 1.8 g), turns under full lock without rolling, and the Vanguard reverses on a held brake.
+- Not yet checked by a person: how the cars feel with a gamepad, and the camera views in motion. The car models are simple and get a detail pass in Milestone 9.

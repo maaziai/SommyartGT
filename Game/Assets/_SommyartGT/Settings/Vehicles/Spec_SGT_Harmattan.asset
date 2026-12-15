@@ -1,0 +1,90 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 62945474f074f0a42870d889d446cfba, type: 3}
+  m_Name: Spec_SGT_Harmattan
+  m_EditorClassIdentifier: SommyartGT.Runtime::SommyartGT.Vehicles.VehicleSpec
+  carId: SGT_Harmattan
+  displayName: SGT Harmattan
+  description: Mid-engine supercar. Enormous power and a sharp, demanding balance.
+  defaultPaint: {r: 0.85, g: 0.55, b: 0.05, a: 1}
+  price: 60000
+  mass: 1420
+  centreOfMass: {x: 0, y: 0.38, z: -0.2}
+  inertiaScale: 1
+  dragCoefficient: 0.4
+  downforceCoefficient: 1.3
+  aeroBalanceFront: 0.42
+  rollingResistance: 180
+  idleRpm: 900
+  maxRpm: 8600
+  torqueCurveRpm:
+  - 1000
+  - 2500
+  - 4000
+  - 5500
+  - 6500
+  - 7500
+  - 8200
+  - 8600
+  torqueCurveNm:
+  - 380
+  - 520
+  - 640
+  - 700
+  - 700
+  - 680
+  - 640
+  - 580
+  engineBrakeNm: 110
+  engineInertia: 0.22
+  drivetrain: 0
+  gearRatios:
+  - 3.1
+  - 2.15
+  - 1.62
+  - 1.3
+  - 1.1
+  - 0.95
+  - 0.82
+  reverseRatio: 3
+  finalDrive: 3.9
+  transmissionEfficiency: 0.88
+  shiftTime: 0.18
+  autoShiftUpRpm: 8200
+  autoShiftDownRpm: 3300
+  launchRpm: 4000
+  differentialLock: 0.45
+  awdFrontShare: 0.4
+  brakeTorque: 3400
+  brakeBiasFront: 0.64
+  handbrakeTorque: 5000
+  maxSteerAngle: 34
+  highSpeedSteerFactor: 0.22
+  steerReductionSpeed: 55
+  steerRate: 220
+  wheelRadius: 0.34
+  wheelMass: 22
+  suspensionDistance: 0.12
+  rideFrequencyFront: 1.9
+  rideFrequencyRear: 2
+  dampingRatio: 0.38
+  antiRollFront: 9000
+  antiRollRear: 7000
+  forceAppPoint: 0.15
+  forwardGrip: 1.65
+  sidewaysGrip: 1.82
+  handbrakeGripFactor: 0.45
+  absDefault: 1
+  tractionControlDefault: 1
+  stabilityControlDefault: 1
+  damageThreshold: 6
+  damagePerMs: 0.012
