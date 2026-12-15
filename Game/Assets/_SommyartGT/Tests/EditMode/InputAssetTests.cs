@@ -37,8 +37,19 @@ namespace SommyartGT.Tests.EditMode
             [ValueSource(nameof(DrivingActions))] string actionName,
             [Values("Keyboard", "Gamepad")] string scheme)
         {
-            InputAction action = Load().FindActionMap("Driving").FindAction(actionName);
-            Assert.IsNotNull(action, $"Driving/{actionName} missing");
+            AssertBoundInScheme("Driving", actionName, scheme);
+        }
+
+        [Test]
+        public void UiSubmit_IsBound_InScheme([Values("Keyboard", "Gamepad")] string scheme)
+        {
+            AssertBoundInScheme("UI", "Submit", scheme);
+        }
+
+        private static void AssertBoundInScheme(string mapName, string actionName, string scheme)
+        {
+            InputAction action = Load().FindActionMap(mapName).FindAction(actionName);
+            Assert.IsNotNull(action, $"{mapName}/{actionName} missing");
 
             bool bound = action.bindings.Any(b =>
                 !b.isComposite &&
@@ -46,7 +57,7 @@ namespace SommyartGT.Tests.EditMode
                 !string.IsNullOrEmpty(b.groups) &&
                 b.groups.Split(';').Contains(scheme));
 
-            Assert.IsTrue(bound, $"Driving/{actionName} has no binding in the {scheme} scheme");
+            Assert.IsTrue(bound, $"{mapName}/{actionName} has no binding in the {scheme} scheme");
         }
 
         [Test]

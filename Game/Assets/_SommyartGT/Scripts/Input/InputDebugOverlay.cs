@@ -14,13 +14,29 @@ namespace SommyartGT.Controls
 
         private void OnEnable()
         {
-            controls ??= new SommyartGTControls();
+            if (controls == null)
+            {
+                controls = new SommyartGTControls();
+                BindingOverrideStore.Load(controls.asset);
+            }
+
+            foreach (InputAction action in controls.Driving.Get().actions)
+            {
+                action.started += OnDrivingInput;
+                action.performed += OnDrivingInput;
+            }
             controls.Driving.Enable();
         }
 
         private void OnDisable()
         {
-            controls?.Driving.Disable();
+            if (controls == null) return;
+            controls.Driving.Disable();
+            foreach (InputAction action in controls.Driving.Get().actions)
+            {
+                action.started -= OnDrivingInput;
+                action.performed -= OnDrivingInput;
+            }
         }
 
         private void OnDestroy()
@@ -28,14 +44,11 @@ namespace SommyartGT.Controls
             controls?.Dispose();
         }
 
-        private void Update()
+        private void OnDrivingInput(InputAction.CallbackContext context)
         {
-            foreach (InputAction action in controls.Driving.Get().actions)
+            if (context.control != null)
             {
-                if (action.activeControl != null)
-                {
-                    lastDevice = action.activeControl.device.displayName;
-                }
+                lastDevice = context.control.device.displayName;
             }
         }
 
