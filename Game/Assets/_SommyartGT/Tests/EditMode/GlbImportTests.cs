@@ -37,11 +37,10 @@ namespace SommyartGT.Tests.EditMode
             Assert.AreEqual(3f, bounds.max.z, 1e-4f, "glTF +Z should stay Unity +Z (forward)");
         }
 
-        /// <summary>Mesh bounds in the model's space, including any node transform glTFast adds.</summary>
+        /// <summary>Mesh bounds in world space, including the node and root transforms of the imported model.</summary>
         private static Bounds WorldBounds(MeshFilter filter)
         {
             Bounds local = filter.sharedMesh.bounds;
-            Transform root = filter.transform.root;
             Bounds result = default;
             for (int i = 0; i < 8; i++)
             {
@@ -49,7 +48,7 @@ namespace SommyartGT.Tests.EditMode
                     (i & 1) == 0 ? local.min.x : local.max.x,
                     (i & 2) == 0 ? local.min.y : local.max.y,
                     (i & 4) == 0 ? local.min.z : local.max.z);
-                Vector3 point = root.InverseTransformPoint(filter.transform.TransformPoint(corner));
+                Vector3 point = filter.transform.TransformPoint(corner);
                 if (i == 0) result = new Bounds(point, Vector3.zero);
                 else result.Encapsulate(point);
             }
