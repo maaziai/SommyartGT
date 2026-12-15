@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using SommyartGT.Cameras;
 using SommyartGT.Environment;
@@ -15,6 +15,8 @@ namespace SommyartGT.Racing
     /// players and AI on the grid, gives every player their own camera (split vertically for two
     /// players), runs the 3-2-1 countdown, keeps positions and lap times, and ends the race.
     /// </summary>
+    // Runs before the HUD, screens, audio and touch controls so the field is spawned when they start.
+    [DefaultExecutionOrder(-100)]
     public class RaceManager : MonoBehaviour
     {
         public TrackLayout track;
