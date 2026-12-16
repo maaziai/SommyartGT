@@ -10,15 +10,17 @@ $root = Resolve-Path (Join-Path $PSScriptRoot "..")
 $logs = Join-Path $root "Build\Logs"
 New-Item -ItemType Directory -Force $logs | Out-Null
 $platforms = if ($Platform -eq "Both") { @("EditMode", "PlayMode") } else { @($Platform) }
+function Quote([string]$s) { '"' + $s.Replace('"', '\"') + '"' }
 $failed = 0
 foreach ($p in $platforms) {
     $xml = Join-Path $logs "results_$p.xml"
     $log = Join-Path $logs "tests_$p.log"
     Remove-Item $xml -ErrorAction SilentlyContinue
-    $args = @("-batchmode", "-projectPath", (Join-Path $root "Game"), "-runTests", "-testPlatform", $p,
-              "-testResults", $xml, "-logFile", $log)
-    if ($Filter) { $args += @("-testFilter", $Filter) }
-    $proc = Start-Process -FilePath $Unity -ArgumentList $args -PassThru -Wait
+    # Start-Process joins its arguments with spaces, so quote every value that may contain one.
+    $unityArgs = @("-batchmode", "-projectPath", (Quote (Join-Path $root "Game")), "-runTests", "-testPlatform", $p,
+                   "-testResults", (Quote $xml), "-logFile", (Quote $log))
+    if ($Filter) { $unityArgs += @("-testFilter", (Quote $Filter)) }
+    $proc = Start-Process -FilePath $Unity -ArgumentList ($unityArgs -join " ") -PassThru -Wait
     if (-not (Test-Path $xml)) {
         "$p : no results (Unity exit $($proc.ExitCode)); see $log"
         Select-String -Path $log -Pattern "error CS|Exception" | Select-Object -First 15 | ForEach-Object { "  " + $_.Line }
@@ -38,4 +40,4 @@ foreach ($p in $platforms) {
     }
     if ([int]$run.failed -gt 0) { $failed++ }
 }
-if ($failed -eq 0) { "TESTS_OK" } else { "TESTS_FAILED" }
+if ($failed -eq 0) { "TESTS_OK"; exit 0 } else { "TESTS_FAILED"; exit 1 }
