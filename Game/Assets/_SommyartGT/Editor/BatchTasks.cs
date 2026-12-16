@@ -1,0 +1,43 @@
+using System;
+using UnityEditor;
+using UnityEngine;
+
+namespace SommyartGT.EditorTools
+{
+    /// <summary>
+    /// Entry points for the Unity command line (-executeMethod). Each one logs a summary line
+    /// starting with SGT_BATCH and exits with code 1 if anything throws, so scripts can tell.
+    /// </summary>
+    public static class BatchTasks
+    {
+        /// <summary>Vehicle assets only (prefabs, materials, specs, catalog). Never touches a scene.</summary>
+        public static void BuildVehicles() => Run("BuildVehicles", () =>
+        {
+            AssetDatabase.Refresh();
+            Debug.Log(VehicleFactory.BuildAll());
+        });
+
+        /// <summary>Rebuilds and overwrites Scenes/Drive_Test.unity from the current vehicle prefabs.</summary>
+        public static void BuildDriveTest() => Run("BuildDriveTest", () =>
+        {
+            AssetDatabase.Refresh();
+            Debug.Log(DriveTestSceneBuilder.Build());
+        });
+
+        private static void Run(string name, Action action)
+        {
+            try
+            {
+                action();
+                AssetDatabase.SaveAssets();
+                Debug.Log($"SGT_BATCH {name} OK");
+                if (Application.isBatchMode) EditorApplication.Exit(0);
+            }
+            catch (Exception e)
+            {
+                Debug.LogError($"SGT_BATCH {name} FAILED: {e}");
+                if (Application.isBatchMode) EditorApplication.Exit(1);
+            }
+        }
+    }
+}

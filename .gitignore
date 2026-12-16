@@ -44,3 +44,6 @@ Build/*
 Thumbs.db
 desktop.ini
 *.swp
+
+# Android build temp files
+Game/.utmp/

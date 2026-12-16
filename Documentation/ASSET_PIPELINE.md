@@ -29,3 +29,9 @@ Flow Music exports go to `Audio/Music/<theme>/` with the prompt and loop points 
 ## Naming
 
 `PascalCase` for assets, `SM_` static mesh, `SK_` skinned, `M_` material, `T_<Name>_<Map>` textures (`T_Lagos_Road_BaseColor`), `PF_` prefabs, `SFX_`, `MUS_`.
+
+## Cars (Milestone 2)
+
+1. `blender -b --factory-startup --python Tools/Blender/build_car.py -- <CarId> Game/Assets/_SommyartGT/Art/Vehicles/<CarId> Blender/Vehicles/<CarId> --render Documentation/Renders/<CarId>.png` builds one of the five original cars (SGT_Vanguard, SGT_EkoR, SGT_Zuma, SGT_Harmattan, SGT_Naija) as GLB plus a .blend source and a preview render.
+2. Object names the Unity side relies on: `Body`, `Body_LOD1`, `Glass`, `Trim`, `Lights_Front`, `Lights_Rear`, `Mirrors`, `Spoiler_Lip`, `Spoiler_Wing`, `Interior`, `SteeringWheel`, `COL_Body` (convex hull, under 255 triangles) and wheel empties `Wheel_FL/FR/RL/RR` at the hub centres, each holding `Tyre_xx`, `Rim_xx_0..2` and `Caliper_xx`. Material slots: Paint, Glass, Trim, Chrome, LightFront, LightRear, Interior, Tyre, Rim, Caliper.
+3. In Unity, **SommyartGT > Vehicles > Build All Vehicle Prefabs** (or `BatchTasks.BuildVehicles` in batch mode) makes the prefabs, materials and `Resources/VehicleCatalog`; neither touches any scene. Only **SommyartGT > Scenes > Rebuild Drive Test Scene** (or `BatchTasks.BuildDriveTest`) rewrites `Scenes/Drive_Test.unity`, so keep hand edits out of that scene. Car specs in `Settings/Vehicles` are only created when missing, so hand tuning is kept; delete a spec to regenerate it.
