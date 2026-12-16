@@ -110,6 +110,7 @@ namespace SommyartGT.Racing
                 PlayerSlot ps = RaceSession.Players[p];
                 RacerProgress r = SpawnCar(catalog, ps.carId, slot++);
                 r.playerIndex = p;
+                r.GetComponent<CarEffects>().shakesCamera = true;
                 r.racerName = humans > 1 ? $"Player {p + 1}" : "You";
                 var appearance = r.GetComponent<VehicleAppearance>();
                 if (appearance != null)
@@ -131,6 +132,7 @@ namespace SommyartGT.Racing
             Quaternion rot = Quaternion.Euler(0f, g.yaw, 0f);
             VehicleController car = catalog.Spawn(carId, g.position + Vector3.up * 0.5f, rot);
             car.inputEnabled = false;
+            car.gameObject.AddComponent<CarEffects>();   // skid marks, tyre smoke, sparks
             var r = car.gameObject.AddComponent<RacerProgress>();
             r.Begin(track);
             r.LapCompleted += OnLapCompleted;

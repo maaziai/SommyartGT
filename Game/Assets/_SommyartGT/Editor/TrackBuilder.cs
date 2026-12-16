@@ -42,9 +42,27 @@ namespace SommyartGT.EditorTools
             public float drivableHalfWidth; public float[] centre; public GridData[] grid; public PropData[] props;
         }
 
+        public const string EffectsMaterialPath = "Assets/_SommyartGT/Resources/Effects/M_ParticleUnlit.mat";
+
+        /// <summary>
+        /// Saves the URP particle material that tyre smoke, sparks and skid marks copy at runtime.
+        /// Keeping it in Resources makes Unity ship the particle shader in builds.
+        /// </summary>
+        public static void EnsureEffectsMaterial()
+        {
+            if (AssetDatabase.LoadAssetAtPath<Material>(EffectsMaterialPath) != null) return;
+            System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(EffectsMaterialPath));
+            var mat = new Material(Shader.Find("Universal Render Pipeline/Particles/Unlit")) { name = "M_ParticleUnlit" };
+            mat.SetFloat("_Surface", 1f);
+            mat.SetFloat("_Blend", 0f);
+            mat.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+            mat.renderQueue = 3000;
+            AssetDatabase.CreateAsset(mat, EffectsMaterialPath);
+        }
         [MenuItem("SommyartGT/Scenes/Rebuild Lagos Grand Expressway")]
         public static string Build()
         {
+            EnsureEffectsMaterial();
             var glb = AssetDatabase.LoadAssetAtPath<GameObject>(GlbPath);
             var json = AssetDatabase.LoadAssetAtPath<TextAsset>(JsonPath);
             if (glb == null || json == null) return $"Track: missing {GlbPath} or {JsonPath}";

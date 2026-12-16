@@ -46,6 +46,22 @@ namespace SommyartGT.EditorTools
             Report(MobileSetup.BuildApk());
         });
 
+        /// <summary>Builds the Windows game to Build/Windows/SommyartGT.exe.</summary>
+        public static void BuildWindows() => Run("BuildWindows", () =>
+        {
+            string exe = System.IO.Path.GetFullPath(System.IO.Path.Combine(Application.dataPath, "..", "..", "Build", "Windows", "SommyartGT.exe"));
+            var report = UnityEditor.BuildPipeline.BuildPlayer(new UnityEditor.BuildPlayerOptions
+            {
+                scenes = System.Array.ConvertAll(EditorBuildSettings.scenes, s => s.path),
+                locationPathName = exe,
+                target = BuildTarget.StandaloneWindows64,
+                options = UnityEditor.BuildOptions.None
+            });
+            if (report.summary.result != UnityEditor.Build.Reporting.BuildResult.Succeeded)
+                throw new Exception($"Windows build {report.summary.result}, {report.summary.totalErrors} errors");
+            Report($"Windows: built {exe} in {report.summary.totalTime.TotalMinutes:0.0} min");
+        });
+
         public static void TrackShots() => Run("TrackShots", () => Debug.Log(SceneShots.Track()));
 
         /// <summary>Logs a builder's summary and fails the task if it reports a problem.</summary>

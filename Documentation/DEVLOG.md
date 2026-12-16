@@ -114,3 +114,11 @@
 - The person's USB pads ("Twin USB Gamepad" adapter, two PlayStation-style pads) reach Windows as plain HID joysticks, so the game ignored them. `GenericPadSupport` re-labels the adapter's HID layout as a Gamepad layout (same report bytes), so both pads appear as gamepads for every binding, menu and split-screen slot. Button numbers came from the person pressing each button while `Editor/GamepadProbe` recorded (4 = bottom/A, 1 = top, 5/6 = L2/R2, 10 = START).
 - Tests: touch GO + right drives and steers the car (33 km/h after 2 s), BRAKE brakes, pause pauses, no touch buttons on a PC; the recorded pad description and 8-byte reports become two gamepads with the right buttons and stick. Full run: edit-mode 93 of 93, play-mode 40 of 40.
 - Still needs a person: a two-player race with the real pads, and a run on an Android phone.
+
+## 2026-12-16: Milestone 9, polish (first part)
+
+- Branch `milestone-9/polish` (stacked on Milestone 8).
+- Every car in a race gets `CarEffects`: skid marks (one pooled mesh per car, fading), tyre smoke when sliding, sparks on impacts. The particle material ships through `Resources/Effects/M_ParticleUnlit` so the shader is in builds.
+- Camera shake on the player's own crashes (a Cinemachine extension on each camera rig, decaying in about half a second). The Camera shake option is back in Settings now that it does something.
+- `BatchTasks.BuildWindows` builds the PC game to `Build/Windows/SommyartGT.exe`.
+- Tests: a sideways slide lays skid marks; driving into a wall makes sparks and shakes the camera, and the shake dies away. Full run: edit-mode 93 of 93, play-mode 42 of 42.

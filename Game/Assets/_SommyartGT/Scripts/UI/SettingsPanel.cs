@@ -49,6 +49,8 @@ namespace SommyartGT.UI
                 UIKit.OptionRow(content, "Display", () => GameSettings.Fullscreen ? "Fullscreen" : "Windowed",
                     _ => GameSettings.Fullscreen = !GameSettings.Fullscreen);
             }
+            UIKit.OptionRow(content, "Camera shake", () => GameSettings.CameraShake ? "On" : "Off",
+                _ => GameSettings.CameraShake = !GameSettings.CameraShake);
 
             Section(content, "AUDIO");
             UIKit.Slider(content, "Master volume", 0f, 1f, GameSettings.MasterVolume, v => GameSettings.MasterVolume = v);
