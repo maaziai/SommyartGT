@@ -5,6 +5,7 @@
         "SommyartGT.Runtime",
         "SommyartGT.Editor",
         "Unity.InputSystem",
+        "Unity.InputSystem.TestFramework",
         "UnityEngine.TestRunner",
         "UnityEditor.TestRunner"
     ],
