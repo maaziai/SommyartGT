@@ -21,6 +21,9 @@ namespace SommyartGT.EditorTools
         [MenuItem("SommyartGT/Scenes/Rebuild Drive Test Scene")]
         public static string Build()
         {
+            // Let the user save (or keep) unsaved scene edits before the open scenes are replaced.
+            if (!Application.isBatchMode && !EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())
+                return "Drive_Test: cancelled, open scenes kept";
             Scene scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
             SceneKit.AddSunSkyAndVolume(new Vector3(48f, -35f, 0f));
 
@@ -64,7 +67,7 @@ namespace SommyartGT.EditorTools
             // Hero car.
             var catalog = AssetDatabase.LoadAssetAtPath<VehicleCatalog>(VehicleFactory.CatalogPath);
             GameObject carPrefab = catalog != null && catalog.cars.Length > 0 ? catalog.cars[0].prefab : null;
-            if (carPrefab == null) return "Drive_Test: no car prefab; run SommyartGT/Vehicles/Build All first";
+            if (carPrefab == null) throw new System.InvalidOperationException("Drive_Test: no car prefab; run SommyartGT/Vehicles/Build All first");
             var car = (GameObject)PrefabUtility.InstantiatePrefab(carPrefab);
             car.transform.position = new Vector3(0f, 0.3f, 0f);
 
@@ -76,7 +79,8 @@ namespace SommyartGT.EditorTools
             bool saved = EditorSceneManager.SaveScene(scene, ScenePath);
             ProjectSetup.MergeIntoBuildSettings(ProjectSetup.BootstrapScenePath);
             AddToBuildSettings(ScenePath);
-            return saved ? $"Drive_Test: saved {ScenePath}" : "Drive_Test: FAILED to save";
+            if (!saved) throw new System.IO.IOException($"Drive_Test: could not save {ScenePath}");
+            return $"Drive_Test: saved {ScenePath}";
         }
 
         private static void Cone(Transform parent, Vector3 pos, Material mat)
