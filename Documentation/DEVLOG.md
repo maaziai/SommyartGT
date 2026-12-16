@@ -122,3 +122,11 @@
 - Camera shake on the player's own crashes (a Cinemachine extension on each camera rig, decaying in about half a second). The Camera shake option is back in Settings now that it does something.
 - `BatchTasks.BuildWindows` builds the PC game to `Build/Windows/SommyartGT.exe`.
 - Tests: a sideways slide lays skid marks; driving into a wall makes sparks and shakes the camera, and the shake dies away. Full run: edit-mode 93 of 93, play-mode 42 of 42.
+
+## 2026-12-16: Milestone 9, controls guide and visual pass
+
+- After the first play test (racing worked, controls were unclear): a "How to drive" page on the main menu and in the pause menu, with each gamepad button named and given the number printed on generic USB pads, and the keyboard keys for both players read from the live bindings. A controls line sits under the countdown and fades 5 s after GO.
+- Look: evening sun (24 degrees, warm), a procedural golden-hour sky, a stronger grade (ACES, bloom 0.85, contrast, warm highlights and cool shadows), clear-coat car paint (URP Complex Lit), brighter car lights and street lamps, a glossier road.
+- `VisualQuality` in race scenes: speed lines above 120 km/h from Medium up; motion blur, chromatic fringe and a time-sliced reflection probe that follows player 1's car on High and Ultra.
+- Honest limit: lighting and grading help, but the buildings, palms and props are still simple shapes. A real step towards a modern arcade-racer look needs a Blender art pass on the props and cars.
+- Tests: edit-mode 93 of 93, play-mode 45 of 45 (the paint test now expects Complex Lit with a clear coat).

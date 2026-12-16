@@ -72,10 +72,13 @@ namespace SommyartGT.EditorTools
             Dictionary<string, GameObject> props = EnsurePropPrefabs(mats);
 
             Scene scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
-            Light sun = SceneKit.AddSunSkyAndVolume(new Vector3(42f, -60f, 0f), 1.7f, new Color(1f, 0.93f, 0.8f));
-            RenderSettings.fogStartDistance = 300f;
-            RenderSettings.fogEndDistance = 1600f;
-            RenderSettings.fogColor = new Color(0.78f, 0.78f, 0.74f);   // light harmattan haze
+            VisualStyle.ApplyPostProcess();
+            Light sun = SceneKit.AddSunSkyAndVolume(VisualStyle.SunEuler, VisualStyle.SunIntensity, VisualStyle.SunColour);
+            RenderSettings.skybox = VisualStyle.Sky();
+            RenderSettings.ambientIntensity = 1.1f;
+            RenderSettings.fogStartDistance = 260f;
+            RenderSettings.fogEndDistance = 1500f;
+            RenderSettings.fogColor = VisualStyle.FogColour;   // warm evening harmattan haze
 
             // Track geometry.
             var track = (GameObject)PrefabUtility.InstantiatePrefab(glb);
@@ -186,6 +189,7 @@ namespace SommyartGT.EditorTools
             race.AddComponent<RaceHud>();
             race.AddComponent<RaceScreens>();
             race.AddComponent<RaceAudio>();
+            race.AddComponent<VisualQuality>();   // motion blur, car reflections, speed lines by graphics setting
             new GameObject("TouchControls").AddComponent<TouchControls>();   // removes itself unless on a touch device
         }
 
@@ -214,7 +218,7 @@ namespace SommyartGT.EditorTools
 
             return new Dictionary<string, Material>
             {
-                ["Road"] = MaterialLibrary.Lit(MatDir + "/M_Road_Lagos.mat", Color.white, 0f, 0.18f, baseMap: road, normalMap: asphaltN),
+                ["Road"] = MaterialLibrary.Lit(MatDir + "/M_Road_Lagos.mat", Color.white, 0f, 0.32f, baseMap: road, normalMap: asphaltN),
                 ["Shoulder"] = MaterialLibrary.Lit(MatDir + "/M_Shoulder.mat", new Color(0.78f, 0.78f, 0.76f), 0f, 0.1f, baseMap: concrete, tiling: new Vector2(1f, 4f)),
                 ["Barrier"] = MaterialLibrary.Lit(MatDir + "/M_JerseyBarrier.mat", new Color(0.92f, 0.92f, 0.9f), 0f, 0.12f, baseMap: concrete),
                 ["Concrete"] = MaterialLibrary.Lit(MatDir + "/M_Concrete_Bridge.mat", new Color(0.8f, 0.8f, 0.78f), 0f, 0.1f, baseMap: concrete, tiling: new Vector2(4f, 4f)),
@@ -235,7 +239,7 @@ namespace SommyartGT.EditorTools
                     emission: new Color(0.25f, 0.22f, 0.15f)),
                 ["Metal"] = MaterialLibrary.Lit(MatDir + "/M_Metal_Galvanised.mat", new Color(0.62f, 0.63f, 0.65f), 0.9f, 0.45f),
                 ["Gold"] = MaterialLibrary.Lit(MatDir + "/M_Gold.mat", new Color(0.83f, 0.65f, 0.2f), 1f, 0.7f),
-                ["Lamp"] = MaterialLibrary.Lit(MatDir + "/M_StreetLamp.mat", new Color(1f, 0.92f, 0.75f), 0f, 0.8f, emission: new Color(1f, 0.82f, 0.55f) * 0.5f),
+                ["Lamp"] = MaterialLibrary.Lit(MatDir + "/M_StreetLamp.mat", new Color(1f, 0.92f, 0.75f), 0f, 0.8f, emission: new Color(1f, 0.82f, 0.55f) * 2f),
                 ["Bark"] = MaterialLibrary.Lit(MatDir + "/M_PalmBark.mat", new Color(0.4f, 0.3f, 0.2f), 0f, 0.1f),
                 ["Leaves"] = MaterialLibrary.Lit(MatDir + "/M_PalmLeaves.mat", new Color(0.16f, 0.42f, 0.12f), 0f, 0.25f),
                 ["BillboardPanel"] = MaterialLibrary.Lit(MatDir + "/M_Billboard_Default.mat", Color.white, 0f, 0.3f),

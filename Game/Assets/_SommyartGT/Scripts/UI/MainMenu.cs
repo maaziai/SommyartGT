@@ -64,6 +64,7 @@ namespace SommyartGT.UI
             BuildTrackSelect();
             BuildRacePrep();
             _screens["Settings"] = SettingsPanel.Build(_canvas.transform, Back).gameObject;
+            _screens["Controls"] = ControlsGuide.Build(_canvas.transform, Back).gameObject;
 
             string first = SceneFlow.NextMenuScreen switch
             {
@@ -211,6 +212,7 @@ namespace SommyartGT.UI
             MenuButton(list, "GARAGE", () => ShowScreen("Garage"));
             MenuButton(list, "CAREER MODE", () => ShowScreen("Career"));
             MenuButton(list, "MULTIPLAYER", () => ShowScreen("Multiplayer"));
+            MenuButton(list, "HOW TO DRIVE", () => ShowScreen("Controls"));
             MenuButton(list, "SETTINGS", () => ShowScreen("Settings"));
             MenuButton(list, "QUIT", SceneFlow.Quit);
         }

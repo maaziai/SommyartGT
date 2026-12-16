@@ -20,6 +20,7 @@ namespace SommyartGT.EditorTools
         public static void BuildTrack() => Run("BuildTrack", () =>
         {
             AssetDatabase.Refresh();
+            VehicleFactory.RefreshMaterials();   // clear-coat paint and light glow follow the visual style
             Report(TrackBuilder.Build());
         });
 

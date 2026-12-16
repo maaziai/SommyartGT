@@ -17,7 +17,7 @@ namespace SommyartGT.UI
         {
             public RaceManager.PlayerView view;
             public RectTransform root;
-            public Text speed, gear, lap, time, best, position, checkpoint, tag, centre, aids, damage;
+            public Text speed, gear, lap, time, best, position, checkpoint, tag, centre, aids, damage, hint;
             public Image rpmFill, rpmRedline;
             public RectTransform mapDots;
             public readonly List<Image> dots = new List<Image>();
@@ -132,6 +132,13 @@ namespace SommyartGT.UI
             h.centre = UIKit.Label("Centre", h.root, "", (int)(96 * s), TextAnchor.MiddleCenter, Brand.White, FontStyle.Bold);
             h.centre.rectTransform.Place(new Vector2(0f, 0.55f), new Vector2(1f, 0.8f));
             UIKit.Shadow(h.centre, 4f);
+
+            // Controls reminder under the countdown; fades out a few seconds after GO.
+            string scheme = view.input != null ? view.input.controlScheme : "";
+            h.hint = UIKit.Label("ControlsHint", h.root, ControlsGuide.StartHint(scheme), (int)(26 * s),
+                TextAnchor.MiddleCenter, Brand.White, FontStyle.Bold);
+            h.hint.rectTransform.Place(new Vector2(0.05f, 0.36f), new Vector2(0.95f, 0.46f));
+            UIKit.Shadow(h.hint, 3f);
             return h;
         }
 
@@ -216,6 +223,11 @@ namespace SommyartGT.UI
             {
                 RacerProgress r = h.view.racer;
                 VehicleController car = r.Car;
+                // Controls reminder: shown through the countdown and the first 5 s of racing.
+                float hintAlpha = _race.Phase is RacePhase.Loading or RacePhase.Countdown ? 1f
+                    : _race.Phase == RacePhase.Racing ? Mathf.Clamp01(6f - _race.Clock) : 0f;
+                h.hint.color = new Color(1f, 1f, 1f, hintAlpha);
+                h.hint.enabled = hintAlpha > 0f;
                 h.speed.text = Mathf.RoundToInt(car.SpeedKmh).ToString();
                 h.gear.text = car.Gearbox != null ? car.Gearbox.GearLabel : "N";
                 float rpm01 = Mathf.InverseLerp(car.spec.idleRpm, car.spec.maxRpm, car.EngineRpm);

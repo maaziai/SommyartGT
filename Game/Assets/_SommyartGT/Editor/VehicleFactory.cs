@@ -73,21 +73,26 @@ namespace SommyartGT.EditorTools
         private static string ProjectPath(string assetPath) =>
             Path.Combine(Path.GetDirectoryName(Application.dataPath), assetPath);
 
+        /// <summary>Updates the shared car materials (paint, lights) without rebuilding the prefabs.</summary>
+        public static void RefreshMaterials() { EnsureMaterials(); AssetDatabase.SaveAssets(); }
+
         private static Dictionary<string, Material> EnsureMaterials()
         {
-            return new Dictionary<string, Material>
+            var mats = new Dictionary<string, Material>
             {
                 ["Paint"] = MaterialLibrary.Lit(MatDir + "/M_Car_Paint.mat", Color.white, 0.55f, 0.86f),
                 ["Glass"] = MaterialLibrary.Lit(MatDir + "/M_Car_Glass.mat", new Color(0.03f, 0.04f, 0.05f, 0.55f), 0f, 0.95f, transparent: true),
                 ["Trim"] = MaterialLibrary.Lit(MatDir + "/M_Car_CarbonTrim.mat", new Color(0.02f, 0.02f, 0.022f), 0.25f, 0.55f),
                 ["Chrome"] = MaterialLibrary.Lit(MatDir + "/M_Car_Chrome.mat", new Color(0.85f, 0.85f, 0.87f), 1f, 0.9f),
-                ["LightFront"] = MaterialLibrary.Lit(MatDir + "/M_Car_LightFront.mat", new Color(0.9f, 0.92f, 0.95f), 0f, 0.9f, emission: new Color(1f, 0.97f, 0.9f) * 2.5f),
-                ["LightRear"] = MaterialLibrary.Lit(MatDir + "/M_Car_LightRear.mat", new Color(0.5f, 0.02f, 0.02f), 0f, 0.8f, emission: new Color(0.6f, 0.02f, 0.02f) * 1.5f),
+                ["LightFront"] = MaterialLibrary.Lit(MatDir + "/M_Car_LightFront.mat", new Color(0.9f, 0.92f, 0.95f), 0f, 0.9f, emission: new Color(1f, 0.97f, 0.9f) * 4f),
+                ["LightRear"] = MaterialLibrary.Lit(MatDir + "/M_Car_LightRear.mat", new Color(0.5f, 0.02f, 0.02f), 0f, 0.8f, emission: new Color(0.6f, 0.02f, 0.02f) * 2.5f),
                 ["Interior"] = MaterialLibrary.Lit(MatDir + "/M_Car_Interior.mat", new Color(0.05f, 0.05f, 0.055f), 0f, 0.2f),
                 ["Tyre"] = MaterialLibrary.Lit(MatDir + "/M_Car_Tyre.mat", new Color(0.035f, 0.035f, 0.035f), 0f, 0.15f),
                 ["Rim"] = MaterialLibrary.Lit(MatDir + "/M_Car_Rim.mat", new Color(0.72f, 0.73f, 0.75f), 1f, 0.7f),
                 ["Caliper"] = MaterialLibrary.Lit(MatDir + "/M_Car_Caliper.mat", new Color(0.83f, 0.6f, 0.08f), 0.3f, 0.6f),
             };
+            VisualStyle.ClearCoat(mats["Paint"]);
+            return mats;
         }
 
         private static PhysicsMaterial EnsureBodyPhysicsMaterial()

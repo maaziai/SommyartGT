@@ -64,8 +64,8 @@ namespace SommyartGT.Tests.PlayMode
         [UnityTest]
         public IEnumerator MainMenuButtons_EachOpenTheirScreen()
         {
-            string[] buttons = { "PLAY", "GARAGE", "CAREER MODE", "MULTIPLAYER", "SETTINGS" };
-            string[] screens = { "Mode", "Garage", "Career", "Multiplayer", "Settings" };
+            string[] buttons = { "PLAY", "GARAGE", "CAREER MODE", "MULTIPLAYER", "HOW TO DRIVE", "SETTINGS" };
+            string[] screens = { "Mode", "Garage", "Career", "Multiplayer", "Controls", "Settings" };
             for (int i = 0; i < buttons.Length; i++)
             {
                 Assert.AreEqual("Main", Current);
@@ -75,6 +75,23 @@ namespace SommyartGT.Tests.PlayMode
                 Invoke("Back");
                 yield return null;
             }
+        }
+
+        [UnityTest]
+        public IEnumerator HowToDrive_ListsGamepadAndKeyboardControls()
+        {
+            Press("HOW TO DRIVE");
+            yield return null;
+            Assert.AreEqual("Controls", Current);
+            var all = new System.Text.StringBuilder();
+            foreach (Text t in _menu.GetComponentsInChildren<Text>(false)) all.AppendLine(t.text);
+            string text = all.ToString();
+            Debug.Log("Controls guide:\n" + text);
+            foreach (string expected in new[] { "HOW TO DRIVE", "R2 (right trigger)", "button 6", "L2 (left trigger)", "Left stick", "START", "Up Arrow", "W", "Escape" })
+                StringAssert.Contains(expected, text, $"guide shows {expected}");
+            Press("BACK");
+            yield return null;
+            Assert.AreEqual("Main", Current, "BACK closes the guide");
         }
 
         private Button Find(string label, int nth = 0)
