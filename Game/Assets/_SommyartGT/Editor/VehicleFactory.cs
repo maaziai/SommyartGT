@@ -37,15 +37,17 @@ namespace SommyartGT.EditorTools
             PhysicsMaterial bodyPm = EnsureBodyPhysicsMaterial();
             var entries = new List<VehicleCatalog.Entry>();
             var log = new List<string>();
+            // Check every model first, so a missing one leaves the existing catalog untouched.
+            var missing = new List<string>();
+            foreach (string id in CarIds)
+                if (AssetDatabase.LoadAssetAtPath<GameObject>($"{ArtDir}/{id}/{id}.glb") == null)
+                    missing.Add($"{ArtDir}/{id}/{id}.glb");
+            if (missing.Count > 0)
+                throw new System.InvalidOperationException("Vehicle models missing, catalog not changed: " + string.Join(", ", missing));
             foreach (string id in CarIds)
             {
                 string glb = $"{ArtDir}/{id}/{id}.glb";
                 var model = AssetDatabase.LoadAssetAtPath<GameObject>(glb);
-                if (model == null)
-                {
-                    log.Add($"{id}: no model at {glb}, skipped");
-                    continue;
-                }
                 VehicleSpec spec = EnsureSpec(id);
                 GameObject prefab = BuildPrefab(id, model, spec, mats, bodyPm);
                 entries.Add(new VehicleCatalog.Entry { spec = spec, prefab = prefab });
