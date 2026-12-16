@@ -10,10 +10,17 @@ namespace SommyartGT.EditorTools
     /// </summary>
     public static class BatchTasks
     {
+        /// <summary>Vehicle assets only (prefabs, materials, specs, catalog). Never touches a scene.</summary>
         public static void BuildVehicles() => Run("BuildVehicles", () =>
         {
             AssetDatabase.Refresh();
             Debug.Log(VehicleFactory.BuildAll());
+        });
+
+        /// <summary>Rebuilds and overwrites Scenes/Drive_Test.unity from the current vehicle prefabs.</summary>
+        public static void BuildDriveTest() => Run("BuildDriveTest", () =>
+        {
+            AssetDatabase.Refresh();
             Debug.Log(DriveTestSceneBuilder.Build());
         });
 
