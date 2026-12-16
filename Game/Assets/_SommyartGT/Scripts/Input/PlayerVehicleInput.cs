@@ -13,7 +13,7 @@ namespace SommyartGT.InputHandling
     /// </summary>
     public class PlayerVehicleInput : MonoBehaviour, IVehicleInputSource
     {
-        [Tooltip("Control scheme name (Keyboard or Gamepad). Empty = any device")]
+        [Tooltip("Control scheme name (Keyboard, KeyboardP2, Gamepad). Empty = any device")]
         public string controlScheme = "";
         [Tooltip("Index of the gamepad to use when the scheme is Gamepad")]
         public int gamepadIndex = 0;
