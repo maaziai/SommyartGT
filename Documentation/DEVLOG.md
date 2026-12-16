@@ -105,3 +105,12 @@
 - Volumes: master, music, engines and effects sliders in Settings (saved). These scale the sources directly rather than through an Audio Mixer asset; one fewer asset to keep in step, same result for the player.
 - Music: `MusicPlayer` plays tracks from `Resources/Music/<cue>` (MainMenu, Garage, RaceDay, RaceNight, RaceWet, Results, Victory). **No music has been made yet.** The tracks are to come from Google Flow Music, which needs the person's sign-in and credits; until then the game is silent where music would play and never substitutes anything else.
 - Tests: synthesised clips are audible and do not clip; missing music stays silent without errors; in a race every car has car audio and an AI engine's pitch rises from 0.53 at idle to 0.86 at about 5,200 rpm. Full run: edit-mode 91 of 91, play-mode 38 of 38.
+
+## 2026-12-16: Milestone 8, mobile and USB pads
+
+- Branch `milestone-8/mobile` (stacked on Milestone 7).
+- On-screen touch controls for single-player races on phones and tablets: steer left/right (or tilt to steer, in Settings), GO, BRAKE, HANDBRAKE, camera and pause. They feed player one's car alongside keyboard and gamepad, and hide themselves on PCs with a mouse.
+- Android settings (`SommyartGT/Mobile` menu, `BatchTasks.BuildAndroid`): landscape only, IL2CPP ARM64, Android 8.0+, Low quality preset and 80% render scale on phones. The APK builds: 48 MB at `Build/Android/SommyartGT.apk` (51 minutes on this PC). Not yet run on a real phone.
+- The person's USB pads ("Twin USB Gamepad" adapter, two PlayStation-style pads) reach Windows as plain HID joysticks, so the game ignored them. `GenericPadSupport` re-labels the adapter's HID layout as a Gamepad layout (same report bytes), so both pads appear as gamepads for every binding, menu and split-screen slot. Button numbers came from the person pressing each button while `Editor/GamepadProbe` recorded (4 = bottom/A, 1 = top, 5/6 = L2/R2, 10 = START).
+- Tests: touch GO + right drives and steers the car (33 km/h after 2 s), BRAKE brakes, pause pauses, no touch buttons on a PC; the recorded pad description and 8-byte reports become two gamepads with the right buttons and stick. Full run: edit-mode 93 of 93, play-mode 40 of 40.
+- Still needs a person: a two-player race with the real pads, and a run on an Android phone.

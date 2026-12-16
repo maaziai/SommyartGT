@@ -168,6 +168,7 @@ namespace SommyartGT.EditorTools
             race.AddComponent<RaceHud>();
             race.AddComponent<RaceScreens>();
             race.AddComponent<RaceAudio>();
+            new GameObject("TouchControls").AddComponent<TouchControls>();   // removes itself unless on a touch device
         }
 
         private static PhysicsMaterial BarrierPhysicsMaterial()
