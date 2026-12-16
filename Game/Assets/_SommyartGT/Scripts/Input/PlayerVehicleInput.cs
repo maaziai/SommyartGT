@@ -13,7 +13,7 @@ namespace SommyartGT.InputHandling
     /// </summary>
     public class PlayerVehicleInput : MonoBehaviour, IVehicleInputSource
     {
-        [Tooltip("Control scheme name (Keyboard, KeyboardP2, Gamepad, Touch). Empty = any device")]
+        [Tooltip("Control scheme name (Keyboard or Gamepad). Empty = any device")]
         public string controlScheme = "";
         [Tooltip("Index of the gamepad to use when the scheme is Gamepad")]
         public int gamepadIndex = 0;
@@ -72,8 +72,26 @@ namespace SommyartGT.InputHandling
             ApplyDevices();
         }
 
-        private void OnEnable() => _controls?.Driving.Enable();
-        private void OnDisable() => _controls?.Driving.Disable();
+        private void OnEnable()
+        {
+            InputSystem.onDeviceChange += OnDeviceChange;
+            ApplyDevices();   // pick up pads plugged in while this player was inactive
+            _controls?.Driving.Enable();
+        }
+
+        private void OnDisable()
+        {
+            InputSystem.onDeviceChange -= OnDeviceChange;
+            _controls?.Driving.Disable();
+        }
+
+        // A pad plugged in (or pulled out) mid-race: re-pick this player's gamepad.
+        private void OnDeviceChange(InputDevice device, InputDeviceChange change)
+        {
+            if (device is Gamepad && (change == InputDeviceChange.Added || change == InputDeviceChange.Removed
+                                      || change == InputDeviceChange.Reconnected || change == InputDeviceChange.Disconnected))
+                ApplyDevices();
+        }
         private void OnDestroy() => _controls?.Dispose();
 
         public VehicleInputState ReadInput()
