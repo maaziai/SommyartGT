@@ -50,6 +50,8 @@ namespace SommyartGT.EditorTools
                 var model = AssetDatabase.LoadAssetAtPath<GameObject>(glb);
                 VehicleSpec spec = EnsureSpec(id);
                 GameObject prefab = BuildPrefab(id, model, spec, mats, bodyPm);
+                if (prefab == null || prefab.GetComponent<VehicleController>() == null)
+                    throw new System.InvalidOperationException($"{id}: prefab was not saved, catalog not changed");
                 entries.Add(new VehicleCatalog.Entry { spec = spec, prefab = prefab });
                 log.Add($"{id}: prefab {AssetDatabase.GetAssetPath(prefab)}");
             }
