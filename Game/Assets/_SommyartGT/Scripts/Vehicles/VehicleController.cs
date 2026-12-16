@@ -207,11 +207,14 @@ namespace SommyartGT.Vehicles
             Gearbox.Automatic = automaticGearbox;
             if (_shiftUpLatched) { Gearbox.ShiftUp(); _shiftUpLatched = false; }
             if (_shiftDownLatched) { Gearbox.ShiftDown(); _shiftDownLatched = false; }
-            Gearbox.Tick(dt, EngineRpm, throttlePedal, brakePedal, ForwardSpeed, spec.autoShiftUpRpm, spec.autoShiftDownRpm);
+            // With input disabled the car just holds still: no gear changes, no throttle, full brakes.
+            if (inputEnabled)
+                Gearbox.Tick(dt, EngineRpm, throttlePedal, brakePedal, ForwardSpeed, spec.autoShiftUpRpm, spec.autoShiftDownRpm);
             if (Gearbox.Gear < 0 && automaticGearbox)
             {
                 (throttlePedal, brakePedal) = (brakePedal, throttlePedal);
             }
+            if (!inputEnabled) { throttlePedal = 0f; brakePedal = 1f; }
             // Holding brake to stop a car that is rolling the wrong way for the selected gear.
             HandbrakeOn = _input.Handbrake || !inputEnabled;
 

@@ -45,8 +45,14 @@ namespace SommyartGT.VehiclePhysics
             gear = Mathf.Clamp(gear, -1, _ratios.Length);
             if (gear == Gear && !IsShifting) return;
             _pendingGear = gear;
-            _shiftTimer = _shiftTime;
             _sinceLastShift = 0f;
+            if (_shiftTime <= 0f)
+            {
+                _shiftTimer = 0f;
+                Gear = gear;   // instant shift
+                return;
+            }
+            _shiftTimer = _shiftTime;
             Gear = 0;   // neutral during the shift
         }
 
