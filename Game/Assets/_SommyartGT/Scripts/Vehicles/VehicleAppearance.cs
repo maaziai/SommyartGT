@@ -102,7 +102,7 @@ namespace SommyartGT.Vehicles
         private void LateUpdate()
         {
             if (_controller == null || rearLights == null) return;
-            bool braking = _controller.BrakeInput > 0.1f && Mathf.Abs(_controller.ForwardSpeed) > 0.3f;
+            bool braking = _controller.BrakeInput > 0.1f;   // stays lit while the pedal is held, moving or not
             if (braking == _braking) return;
             _braking = braking;
             _block ??= new MaterialPropertyBlock();
