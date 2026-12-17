@@ -59,7 +59,8 @@ namespace SommyartGT.Tests.PlayMode
             {
                 Vector3 p = track.PointAt(d) + Vector3.up * 3f;
                 if (!UnityEngine.Physics.Raycast(p, Vector3.down, out RaycastHit hit, 8f) ||
-                    !(hit.collider.name.StartsWith("ROAD_") || hit.collider.name.StartsWith("CONCRETE_") || hit.collider.name.StartsWith("KERB_")))
+                    !(hit.collider.name.StartsWith("ROAD_") || hit.collider.name.StartsWith("CONCRETE_") || hit.collider.name.StartsWith("KERB_"))
+                    || Mathf.Abs(hit.point.y - (p.y - 3f)) > 0.6f)   // the road must be at the racing line's height, not under it
                 {
                     missing++;
                     if (missing < 10) Debug.Log(hit.collider != null ? $"No road at {d:0} m: hit {hit.collider.name}" : $"No road at {d:0} m");
@@ -78,6 +79,14 @@ namespace SommyartGT.Tests.PlayMode
             int buildingChunks = 0;
             foreach (MeshRenderer r in Object.FindObjectsByType<MeshRenderer>()) if (r.name.StartsWith("BLD_")) buildingChunks++;
             Assert.That(buildingChunks, Is.GreaterThan(20), "OpenStreetMap building chunks in the scene");
+        }
+
+        [Test]
+        public void LagoonWaterHasMovingWaves()
+        {
+            var water = Object.FindObjectsByType<SommyartGT.Environment.WaterSurface>();
+            Assert.That(water.Length, Is.GreaterThan(0), "lagoon water in the scene");
+            foreach (var w in water) Assert.IsTrue(w.HasWaves, $"{w.name} has a wave normal map to move");
         }
 
         [UnityTest]

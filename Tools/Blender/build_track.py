@@ -238,7 +238,7 @@ def build_road(points, fr):
                 p, (t, l) = points[i], fr[i]
                 a = p + l * side * hw
                 b = p + l * side * (hw + SHOULDER) - Vector((0, 0, 0.04))
-                rows.append([a, b] if side > 0 else [b, a])
+                rows.append([b, a] if side > 0 else [a, b])   # wound so the face points up
             strip(bm, rows, False, uv=lambda ri, cj: (cj, ri * SAMPLE_STEP / 4.0))
         objects.append(mesh_object(f"SHOULDER_{c0 // CHUNK:03d}", bm, ["Shoulder"]))
 
@@ -252,7 +252,7 @@ def build_road(points, fr):
                 p, (t, l) = points[i], fr[i]
                 base = p + l * side * (hw + SHOULDER) - Vector((0, 0, 0.04))
                 row = [base + l * side * dx + Vector((0, 0, dz)) for dx, dz in profile]
-                rows.append(row if side > 0 else list(reversed(row)))
+                rows.append(list(reversed(row)) if side > 0 else row)   # outward-facing winding
             strip(bm, rows, False, uv=lambda ri, cj: (cj / 7.0, ri * SAMPLE_STEP / 4.0))
         objects.append(mesh_object(f"BARRIER_{c0 // CHUNK:03d}", bm, ["Barrier"]))
     return objects

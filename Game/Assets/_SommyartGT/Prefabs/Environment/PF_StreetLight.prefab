@@ -32,7 +32,7 @@ Transform:
   m_Children:
   - {fileID: 5488163234571902491}
   - {fileID: 8649151459777757771}
-  - {fileID: 8598800511823163456}
+  - {fileID: 1666265225329901219}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!114 &8799723220096525287
@@ -48,7 +48,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: SommyartGT.Runtime::SommyartGT.Environment.StreetLamp
   intensity: 3.5
---- !u!1 &712885536345707169
+--- !u!1 &1717999559585798807
 GameObject:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -56,8 +56,8 @@ GameObject:
   m_PrefabAsset: {fileID: 0}
   serializedVersion: 6
   m_Component:
-  - component: {fileID: 8598800511823163456}
-  - component: {fileID: 9047309121229478396}
+  - component: {fileID: 1666265225329901219}
+  - component: {fileID: 4780633127392552318}
   m_Layer: 0
   m_Name: Lamp
   m_TagString: Untagged
@@ -65,13 +65,13 @@ GameObject:
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
---- !u!4 &8598800511823163456
+--- !u!4 &1666265225329901219
 Transform:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 712885536345707169}
+  m_GameObject: {fileID: 1717999559585798807}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: -1.8, y: 9.6, z: 0}
@@ -80,13 +80,13 @@ Transform:
   m_Children: []
   m_Father: {fileID: 8832320454233818782}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!108 &9047309121229478396
+--- !u!108 &4780633127392552318
 Light:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 712885536345707169}
+  m_GameObject: {fileID: 1717999559585798807}
   m_Enabled: 1
   serializedVersion: 13
   m_Type: 2

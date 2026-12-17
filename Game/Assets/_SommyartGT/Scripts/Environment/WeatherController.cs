@@ -47,6 +47,14 @@ namespace SommyartGT.Environment
             if (shoulderMaterial != null) _shoulderSmoothnessDry = shoulderMaterial.GetFloat("_Smoothness");
         }
 
+        private bool _applied;
+
+        // The inspector's choice is used when nothing else sets the conditions (a race sets them from RaceSession).
+        private void Start()
+        {
+            if (!_applied) Apply(weather, timeOfDay);
+        }
+
         private void OnDestroy()
         {
             if (Current == this) Current = null;
@@ -58,6 +66,7 @@ namespace SommyartGT.Environment
 
         public void Apply(Weather w, TimeOfDay t)
         {
+            _applied = true;
             weather = w;
             timeOfDay = t;
             bool wet = w == Weather.Wet;

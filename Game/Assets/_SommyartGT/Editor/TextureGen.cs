@@ -86,6 +86,24 @@ namespace SommyartGT.EditorTools
             return new Color(n.x * 0.5f + 0.5f, n.y * 0.5f + 0.5f, n.z * 0.5f + 0.5f, 1f);
         }
 
+        /// <summary>Tiling wave normal map for the lagoon: whole-number frequencies so it repeats seamlessly.</summary>
+        public static Color WaterNormal(float u, float v)
+        {
+            // (kx, ky, amplitude, phase): a few long swells plus short chop.
+            float[,] waves = { { 1, 2, 0.5f, 0.3f }, { 3, -1, 0.35f, 1.7f }, { -2, 5, 0.22f, 4.1f }, { 7, 4, 0.12f, 2.2f },
+                               { -9, 6, 0.08f, 5.3f }, { 13, -11, 0.05f, 0.9f }, { 17, 19, 0.035f, 3.3f } };
+            float dx = 0f, dy = 0f;
+            for (int i = 0; i < waves.GetLength(0); i++)
+            {
+                float kx = waves[i, 0], ky = waves[i, 1], a = waves[i, 2];
+                float c = Mathf.Cos(2f * Mathf.PI * (kx * u + ky * v) + waves[i, 3]) * a * 2f * Mathf.PI;
+                dx += c * kx;
+                dy += c * ky;
+            }
+            var n = new Vector3(-dx * 0.008f, -dy * 0.008f, 1f).normalized;
+            return new Color(n.x * 0.5f + 0.5f, n.y * 0.5f + 0.5f, n.z * 0.5f + 0.5f, 1f);
+        }
+
         public static Color Concrete(float u, float v)
         {
             float g = 0.78f + 0.12f * Grain(u, v, 30f) - 0.05f * Noise(u, v, 4f);
@@ -130,6 +148,49 @@ namespace SommyartGT.EditorTools
             if (v > 0.25f && v < 0.3f && u > 0.17f && u < 0.83f) return new Color(wall * 1.05f, wall * 1.05f, wall * 1.03f);   // sill
             float stain = (u > 0.25f && u < 0.75f && v < 0.3f) ? 0.06f * Noise(u, v, 30f) : 0f;
             return new Color(wall - stain, wall - stain, wall - stain * 1.2f);
+        }
+
+        /// <summary>
+        /// Ground-floor shop bay, 4 m wide by 4.3 m high: dark glazing with a door, a painted
+        /// signboard band above (colour varies per bay), and a concrete plinth.
+        /// </summary>
+        public static Color Shopfront(float u, float v)
+        {
+            if (v < 0.08f) return new Color(0.46f, 0.45f, 0.43f);                                  // plinth
+            if (v > 0.74f)
+            {
+                if (v > 0.93f) return new Color(0.7f, 0.68f, 0.64f);                                // slab
+                // Signboard: bright painted panel with a darker lettering stripe.
+                Color[] boards = { new Color(0.85f, 0.15f, 0.1f), new Color(0.1f, 0.35f, 0.75f),
+                                   new Color(0.95f, 0.75f, 0.1f), new Color(0.1f, 0.55f, 0.3f), new Color(0.92f, 0.92f, 0.9f) };
+                Color b = boards[(int)(Noise(Mathf.Floor(u * 2f), 0.5f, 3.7f) * 50f) % boards.Length];
+                bool letters = v > 0.8f && v < 0.87f && u % 0.5f > 0.08f && u % 0.5f < 0.42f && (u * 37f % 1f) < 0.6f;
+                return letters ? b * 0.35f : b * (0.9f + 0.1f * Grain(u, v, 30f));
+            }
+            bool frame = (u % 0.5f) < 0.025f || v < 0.1f || v > 0.72f;
+            if (frame) return new Color(0.2f, 0.2f, 0.21f);
+            bool door = u % 0.5f > 0.3f && u % 0.5f < 0.46f;
+            float glass = Mathf.Lerp(0.08f, 0.3f, (v - 0.1f) / 0.6f);
+            return door ? new Color(glass * 0.6f, glass * 0.6f, glass * 0.65f) : new Color(glass * 0.8f, glass * 0.9f, glass);
+        }
+
+        /// <summary>Residential bay with a balcony: rail, slab lip, a recessed door and a shade under the slab.</summary>
+        public static Color FacadeBalcony(float u, float v)
+        {
+            float wall = 0.84f + 0.08f * Grain(u, v, 40f);
+            if (v < 0.06f) return new Color(wall * 0.7f, wall * 0.7f, wall * 0.7f);                  // balcony slab lip
+            if (v > 0.94f) return new Color(wall * 0.55f, wall * 0.55f, wall * 0.56f);               // shade under the slab above
+            bool rail = v < 0.36f && u > 0.08f && u < 0.92f && (v > 0.32f || (u * 20f % 1f) < 0.18f);
+            if (rail) return new Color(0.2f, 0.2f, 0.21f);
+            bool opening = u > 0.15f && u < 0.85f && v > 0.06f && v < 0.82f;
+            if (opening)
+            {
+                bool door = u > 0.55f && u < 0.78f;
+                float dark = door ? 0.1f : Mathf.Lerp(0.14f, 0.34f, (v - 0.06f) / 0.76f);
+                bool frame = Mathf.Abs(u - 0.55f) < 0.015f || v > 0.79f;
+                return frame ? new Color(0.3f, 0.3f, 0.31f) : new Color(dark * 0.78f, dark * 0.86f, dark);
+            }
+            return new Color(wall, wall, wall * 0.98f);
         }
 
         /// <summary>Curtain-wall glass for towers: tinted panels, slim mullions, a spandrel band per floor.</summary>

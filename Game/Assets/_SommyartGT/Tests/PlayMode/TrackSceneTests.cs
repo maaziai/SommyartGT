@@ -1,4 +1,4 @@
-﻿using System.Collections;
+using System.Collections;
 using NUnit.Framework;
 using SommyartGT.Racing;
 using SommyartGT.Vehicles;
@@ -51,7 +51,8 @@ namespace SommyartGT.Tests.PlayMode
             {
                 Vector3 p = track.PointAt(d) + Vector3.up * 3f;
                 if (!UnityEngine.Physics.Raycast(p, Vector3.down, out RaycastHit hit, 8f) ||
-                    !(hit.collider.name.StartsWith("ROAD_") || hit.collider.name.StartsWith("CONCRETE_") || hit.collider.name.StartsWith("KERB_")))
+                    !(hit.collider.name.StartsWith("ROAD_") || hit.collider.name.StartsWith("CONCRETE_") || hit.collider.name.StartsWith("KERB_"))
+                    || Mathf.Abs(hit.point.y - (p.y - 3f)) > 0.6f)   // the road must be at the racing line's height, not under it
                 {
                     missing++;
                     Debug.Log(hit.collider != null

@@ -72,6 +72,9 @@ namespace SommyartGT.EditorTools
 
         private static string BuildTrack(string glbPath, string jsonPath, string scenePath, float fogEnd)
         {
+            // Never throw away unsaved edits in the editor; batch builds have nobody to ask.
+            if (!Application.isBatchMode && !EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())
+                return "Track: cancelled, open scenes were left as they are";
             EnsureEffectsMaterial();
             var glb = AssetDatabase.LoadAssetAtPath<GameObject>(glbPath);
             var json = AssetDatabase.LoadAssetAtPath<TextAsset>(jsonPath);
@@ -80,6 +83,12 @@ namespace SommyartGT.EditorTools
 
             Dictionary<string, Material> mats = EnsureMaterials();
             Dictionary<string, GameObject> props = EnsurePropPrefabs(mats);
+            mats["Water"].SetTextureScale("_BaseMap", new Vector2(0.35f, 0.35f));   // long swells: one wave tile per ~57 m
+            // Every prop type the layout asks for must exist, or the scene would ship without lamps and signs.
+            var missingProps = new SortedSet<string>();
+            foreach (PropData p in data.props) if (!props.ContainsKey(p.type)) missingProps.Add(p.type);
+            if (missingProps.Count > 0)
+                return $"Track: FAILED, {PropsGlbPath} has no prefab for: {string.Join(", ", missingProps)}";
 
             Scene scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
             VisualStyle.ApplyPostProcess();
@@ -144,7 +153,7 @@ namespace SommyartGT.EditorTools
             int placed = 0;
             foreach (PropData p in data.props)
             {
-                if (!props.TryGetValue(p.type, out GameObject prefab)) continue;
+                GameObject prefab = props[p.type];
                 var inst = (GameObject)PrefabUtility.InstantiatePrefab(prefab, propRoot);
                 inst.transform.SetPositionAndRotation(new Vector3(p.position[0], p.position[1], p.position[2]),
                     Quaternion.Euler(0f, p.yaw, 0f));
@@ -193,12 +202,35 @@ namespace SommyartGT.EditorTools
 
             AddRaceSystems(layout, cam);
 
+            // The geometry and the racing line come from two files: check they match before publishing.
+            int offRoad = RacingLineOffRoad(layout);
+            if (offRoad > 0)
+                return $"Track: FAILED, {offRoad} racing-line points have no road at their height; {glbPath} and {jsonPath} are from different exports. The saved scene was not replaced.";
+
             bool saved = EditorSceneManager.SaveScene(scene, scenePath);
-            DriveTestSceneBuilder.AddToBuildSettings(scenePath);
+            if (saved) DriveTestSceneBuilder.AddToBuildSettings(scenePath);
             return saved
                 ? $"Track: {scenePath} saved; {layout.centre.Length} samples, {layout.Length:0} m lap, {colliders} colliders, {placed} props"
                 : "Track: FAILED to save scene";
         }
+
+        /// <summary>Counts racing-line points (every 15 m) with no road surface within 0.6 m of their height.</summary>
+        public static int RacingLineOffRoad(TrackLayout layout)
+        {
+            UnityEngine.Physics.SyncTransforms();
+            int missing = 0;
+            for (float d = 0f; d < layout.Length; d += 15f)
+            {
+                Vector3 p = layout.PointAt(d);
+                bool ok = UnityEngine.Physics.Raycast(p + Vector3.up * 3f, Vector3.down, out RaycastHit hit, 8f)
+                          && IsRoadSurface(hit.collider.name) && Mathf.Abs(hit.point.y - p.y) < 0.6f;
+                if (!ok) missing++;
+            }
+            return missing;
+        }
+
+        public static bool IsRoadSurface(string name) =>
+            name.StartsWith("ROAD_") || name.StartsWith("CONCRETE_") || name.StartsWith("KERB_");
 
         /// <summary>
         /// Race systems: the race manager spawns players and AI from RaceSession, with the HUD,
@@ -239,6 +271,9 @@ namespace SommyartGT.EditorTools
             Texture2D windows = TextureGen.Ensure(TexDir + "/T_Windows_BaseColor.png", 256, 256, TextureGen.Windows);
             Texture2D facade = TextureGen.Ensure(TexDir + "/T_Facade_Bay_BaseColor.png", 128, 128, TextureGen.FacadeBay);
             Texture2D curtain = TextureGen.Ensure(TexDir + "/T_Facade_Glass_BaseColor.png", 128, 128, TextureGen.CurtainWall);
+            Texture2D shopfront = TextureGen.Ensure(TexDir + "/T_Shopfront_BaseColor.png", 128, 128, TextureGen.Shopfront);
+            Texture2D balcony = TextureGen.Ensure(TexDir + "/T_Facade_Balcony_BaseColor.png", 128, 128, TextureGen.FacadeBalcony);
+            Texture2D waves = TextureGen.Ensure(TexDir + "/T_Water_Waves_Normal.png", 256, 256, TextureGen.WaterNormal, normalMap: true);
 
             var mats = new Dictionary<string, Material>
             {
@@ -248,7 +283,7 @@ namespace SommyartGT.EditorTools
                 ["Concrete"] = MaterialLibrary.Lit(MatDir + "/M_Concrete_Bridge.mat", new Color(0.8f, 0.8f, 0.78f), 0f, 0.1f, baseMap: concrete, tiling: new Vector2(4f, 4f)),
                 ["Ground"] = MaterialLibrary.Lit(MatDir + "/M_Ground_Lagos.mat", Color.white, 0f, 0.05f, baseMap: grass),
                 ["Sand"] = MaterialLibrary.Lit(MatDir + "/M_Sand.mat", new Color(0.66f, 0.58f, 0.42f), 0f, 0.1f),
-                ["Water"] = MaterialLibrary.Lit(MatDir + "/M_Lagoon_Water.mat", new Color(0.05f, 0.2f, 0.24f), 0.1f, 0.94f),
+                ["Water"] = MaterialLibrary.Lit(MatDir + "/M_Lagoon_Water.mat", new Color(0.05f, 0.2f, 0.24f), 0.1f, 0.94f, normalMap: waves),
                 ["Kerb"] = MaterialLibrary.Lit(MatDir + "/M_Kerb_Red.mat", new Color(0.78f, 0.08f, 0.07f), 0f, 0.35f),
                 ["Paint_White"] = MaterialLibrary.Lit(MatDir + "/M_Paint_White.mat", new Color(0.92f, 0.92f, 0.92f), 0f, 0.4f),
                 ["Paint_Black"] = MaterialLibrary.Lit(MatDir + "/M_Paint_Black.mat", new Color(0.03f, 0.03f, 0.03f), 0f, 0.4f),
@@ -269,6 +304,10 @@ namespace SommyartGT.EditorTools
                 ["BillboardPanel"] = MaterialLibrary.Lit(MatDir + "/M_Billboard_Default.mat", Color.white, 0f, 0.3f),
                 ["Glass"] = MaterialLibrary.Lit(MatDir + "/M_VehicleGlass_Dark.mat", new Color(0.05f, 0.07f, 0.08f), 0.2f, 0.95f),
                 ["Tyre"] = MaterialLibrary.Lit(MatDir + "/M_Tyre_Prop.mat", new Color(0.03f, 0.03f, 0.03f), 0f, 0.1f),
+                ["Shopfront"] = MaterialLibrary.Lit(MatDir + "/M_Shopfront.mat", Color.white, 0.2f, 0.55f, baseMap: shopfront),
+                ["WaterTank"] = MaterialLibrary.Lit(MatDir + "/M_WaterTank.mat", new Color(0.05f, 0.05f, 0.06f), 0f, 0.45f),
+                ["Balcony_White"] = MaterialLibrary.Lit(MatDir + "/M_Facade_Balcony_White.mat", new Color(0.95f, 0.94f, 0.9f), 0f, 0.25f, baseMap: balcony),
+                ["Balcony_Sand"] = MaterialLibrary.Lit(MatDir + "/M_Facade_Balcony_Sand.mat", new Color(0.86f, 0.76f, 0.6f), 0f, 0.2f, baseMap: balcony),
                 // Facades for the real OpenStreetMap buildings: one texture tile is one window bay by one floor.
                 ["Facade_Sand"] = MaterialLibrary.Lit(MatDir + "/M_Facade_Sand.mat", new Color(0.86f, 0.77f, 0.62f), 0f, 0.2f, baseMap: facade),
                 ["Facade_White"] = MaterialLibrary.Lit(MatDir + "/M_Facade_White.mat", new Color(0.95f, 0.94f, 0.91f), 0f, 0.25f, baseMap: facade),

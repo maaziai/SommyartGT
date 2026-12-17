@@ -19,7 +19,7 @@ import sys
 
 import bmesh
 import bpy
-from mathutils import Vector
+from mathutils import Matrix, Vector
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import build_track as bt  # noqa: E402
@@ -88,6 +88,10 @@ def build_ground(points):
         for f in bm.faces:
             if f.normal.z < 0:
                 f.normal_flip()
+        wuv = bm.loops.layers.uv.verify()
+        for f in bm.faces:
+            for loop in f.loops:
+                loop[wuv].uv = (loop.vert.co.x / 20.0, loop.vert.co.y / 20.0)   # one wave tile per 20 m
         if bm.faces:
             objs.append(bt.mesh_object(f"WATER_{k:02d}", bm, ["Water"]))
         else:
@@ -95,8 +99,32 @@ def build_ground(points):
     return objs
 
 
+FACADES = ["Facade_Sand", "Facade_White", "Facade_Terracotta", "Facade_Cream", "Facade_Glass", "Roof",
+           "Shopfront", "WaterTank", "Balcony_White", "Balcony_Sand"]
+SHOP_H = 4.0                    # ground floor: shopfronts and showrooms
+PARAPET = 0.9                   # roof edge wall height
+
+
+def wall_quad(bm, uv, a0, a1, z0, z1, run, seg, mat, tile_w, tile_h):
+    f = bm.faces.new((bm.verts.new((*a0, z0)), bm.verts.new((*a1, z0)), bm.verts.new((*a1, z1)), bm.verts.new((*a0, z1))))
+    f.material_index = mat
+    for loop, (u, v) in zip(f.loops, ((run, z0), (run + seg, z0), (run + seg, z1), (run, z1))):
+        loop[uv].uv = (u / tile_w, v / tile_h)
+
+
+def add_tank(bm, x, y, z, rng):
+    """Black or blue polythene water tank on a stand: the rooftop signature of Lagos."""
+    r = rng.uniform(0.55, 0.8)
+    res = bmesh.ops.create_cone(bm, cap_ends=True, cap_tris=False, segments=8, radius1=r, radius2=r * 0.92,
+                                depth=r * 2.0, matrix=Matrix.Translation((x, y, z + 0.5 + r)))
+    for f in {f for v in res["verts"] for f in v.link_faces}:
+        f.material_index = 7
+    bt.add_box(bm, Vector((x, y, z + 0.25)), (r * 2.1, r * 2.1, 0.5), mat=5)
+
+
 def build_buildings(layout, points):
-    """Real footprints from OpenStreetMap, extruded, chunked into cells for culling."""
+    """Real footprints from OpenStreetMap, extruded, chunked into cells for culling.
+    Low and mid-rise blocks get a shopfront ground floor, a parapet round the roof and water tanks."""
     cells = {}
     rng = random.Random(2026)
     for b in layout["buildings"]:
@@ -109,46 +137,58 @@ def build_buildings(layout, points):
         cells.setdefault(key, []).append(b)
 
     objects = []
+    tanks = 0
     for (i, j), group in sorted(cells.items()):
         bm = bmesh.new()
         uv = bm.loops.layers.uv.verify()
         for b in group:
             h = max(3.5, min(b["h"], 180.0))
             rng.seed(b["id"])
-            wall = 4 if h > 30 else rng.randrange(4)     # facade style: tall ones are glass towers
+            glass = h > 30
+            wall = 4 if glass else rng.choice((0, 1, 2, 3, 8, 9))
+            shops = not glass and h >= 7.0 and rng.random() < 0.75
             ring = b["poly"]
             # Counter-clockwise rings so wall normals face outwards.
             area = sum(ax * by - bx * ay for (ax, ay), (bx, by) in zip(ring, ring[1:] + ring[:1]))
             if area < 0:
                 ring = ring[::-1]
-            bottom = [bm.verts.new((x, y, -0.3)) for x, y in ring]
-            top = [bm.verts.new((x, y, h)) for x, y in ring]
             run = 0.0
             for k in range(len(ring)):
-                a, c = k, (k + 1) % len(ring)
-                seg = math.dist(ring[a], ring[c])
+                a, c = ring[k], ring[(k + 1) % len(ring)]
+                seg = math.dist(a, c)
                 if seg < 0.05:
                     continue
-                f = bm.faces.new((bottom[a], bottom[c], top[c], top[a]))
-                f.material_index = wall
-                # One texture tile = one window bay (4 m) by one floor (3.4 m).
-                for loop, (u, v) in zip(f.loops, ((run, -0.3), (run + seg, -0.3), (run + seg, h), (run, h))):
-                    loop[uv].uv = (u / 4.0, v / 3.4)
+                if shops:
+                    wall_quad(bm, uv, a, c, -0.3, SHOP_H, run, seg, 6, 4.0, 4.3)
+                    wall_quad(bm, uv, a, c, SHOP_H, h, run, seg, wall, 4.0, 3.4)
+                else:
+                    # One texture tile = one window bay (4 m) by one floor (3.4 m).
+                    wall_quad(bm, uv, a, c, -0.3, h, run, seg, wall, 4.0, 3.4)
                 run += seg
             try:
-                roof = bm.faces.new(top)
-                roof.material_index = 5
-                for loop in roof.loops:
-                    loop[uv].uv = (loop.vert.co.x / 6.0, loop.vert.co.y / 6.0)
+                roof = bm.faces.new([bm.verts.new((x, y, h)) for x, y in ring])
             except ValueError:
-                pass
+                continue
+            roof.material_index = 5
+            if not glass and abs(area) > 60:
+                # Parapet: inset the roof and drop the middle, so the walls rise past the roof deck.
+                res = bmesh.ops.inset_region(bm, faces=[roof], thickness=0.3, depth=-PARAPET, use_even_offset=True)
+                for f in res["faces"]:
+                    f.material_index = 5
+            for loop in roof.loops:
+                loop[uv].uv = (loop.vert.co.x / 6.0, loop.vert.co.y / 6.0)
+            if h < 26 and abs(area) > 80 and rng.random() < 0.55:
+                cx = sum(p[0] for p in ring) / len(ring)
+                cy = sum(p[1] for p in ring) / len(ring)
+                for _ in range(rng.randint(1, 3)):
+                    x, y = cx + rng.uniform(-3, 3), cy + rng.uniform(-3, 3)
+                    if inside(x, y, ring):
+                        add_tank(bm, x, y, h - PARAPET, rng)
+                        tanks += 1
         bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=0.01)
-        objects.append(bt.mesh_object(f"BLD_{i:+03d}_{j:+03d}", bm,
-                                      ["Facade_Sand", "Facade_White", "Facade_Terracotta", "Facade_Cream",
-                                       "Facade_Glass", "Roof"]))
-    print(f"building cells: {len(objects)}")
+        objects.append(bt.mesh_object(f"BLD_{i:+03d}_{j:+03d}", bm, FACADES))
+    print(f"building cells: {len(objects)}, water tanks: {tanks}")
     return objects
-
 
 def prop_placements(points, fr):
     out = []
@@ -238,6 +278,10 @@ def main():
     bt.material("Facade_Cream", (0.86, 0.80, 0.64), 0.8)
     bt.material("Facade_Glass", (0.28, 0.40, 0.48), 0.2, 0.5)
     bt.material("Roof", (0.42, 0.40, 0.38), 0.9)
+    bt.material("Shopfront", (0.30, 0.30, 0.30), 0.4)
+    bt.material("WaterTank", (0.06, 0.06, 0.07), 0.5)
+    bt.material("Balcony_White", (0.90, 0.89, 0.86), 0.7)
+    bt.material("Balcony_Sand", (0.80, 0.72, 0.58), 0.8)
     bt.material("Ground_Urban", (0.52, 0.49, 0.43), 1.0)
 
     # Drive the lap anticlockwise (Ikoyi > Falomo > Victoria Island > Lekki > Link Bridge), the same
