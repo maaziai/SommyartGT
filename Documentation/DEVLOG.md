@@ -90,11 +90,11 @@
 ## 2026-12-15 (night): Milestone 6, garage, customisation and career
 
 - Branch `milestone-6/garage-career` (stacked on Milestone 5). The garage, customisation and career code landed with the menus in Milestone 4; this milestone adds its tests and notes.
-- Save file (`SaveSystem`, JSON in the player's data folder): 15,000 starting credits, SGT Vanguard and SGT EkoR owned, prices 25,000 (Zuma), 60,000 (Harmattan), 90,000 (Naija GT). A corrupt file starts a fresh save instead of crashing.
+- Save file (`SaveSystem`, JSON in the player's data folder): 15,000 starting credits, SGT Vanguard and SGT EkoR owned, prices 25,000 (Zuma), 60,000 (Harmattan), 90,000 (Naija GT). A corrupt file starts a fresh save instead of crashing (from the Milestone 4 review on, it is recovered from a backup first, and an unreadable copy is kept).
 - Garage: buy cars, five upgrades per car (engine +6% power, brakes +8%, tyres +4% grip, suspension +8% stiffness, weight reduction -3% mass per level), three levels each at 4,000, 9,000 and 16,000 credits. Upgrades change the car's physics in races, not just a number.
 - Customisation: 12 paint colours, three rim styles, five rim colours, three spoilers, saved per car and shown on the car in the showroom and in races.
 - Career: six events on the Lagos track (Island Sprint, Lagoon Bridge Cup, Harmattan Haze, Rainy Season Run, Eko Night Lights, Grand Expressway Final) with rising difficulty, rain and night; each unlocks after enough podium finishes, and career rewards are double.
-- Credits: 1st to last place pay out after each race (none in Time Trial or Practice); best laps are saved per car.
+- Credits: 1st to last place pay out after each race (none in Time Trial, Practice or split-screen Multiplayer; Career pays double); best laps are saved per car.
 - Tests: four new menu tests press the real buttons: an engine upgrade spends the right credits and raises the level and power; buying the Zuma with 30,000 credits leaves 5,000; a chosen paint swatch is saved; the second career event is locked on a new save. Full run: edit-mode 91 of 91, play-mode 35 of 35.
 
 ## 2026-12-15 (night): Milestone 7, audio
