@@ -141,7 +141,7 @@ namespace SommyartGT.EditorTools
                     r.shadowCastingMode = ShadowCastingMode.On;
                 }
                 if (n.StartsWith("ROAD_") || n.StartsWith("SHOULDER_") || n.StartsWith("GROUND_") || n.StartsWith("WATER_")
-                    || n.StartsWith("KERB_") || n.StartsWith("SIDEWALK_") || n.StartsWith("DECOR_Start"))
+                    || n.StartsWith("KERB_") || n.StartsWith("SIDEWALK_") || n.StartsWith("VERGE_") || n.StartsWith("DECOR_Start"))
                 {
                     r.shadowCastingMode = ShadowCastingMode.Off;
                 }
@@ -329,7 +329,7 @@ namespace SommyartGT.EditorTools
                 RealTextures.Dress(mats["Concrete"], "concrete_floor_02", new Vector2(4f, 4f), new Color(0.88f, 0.88f, 0.86f));
                 RealTextures.Dress(mats["Sand"], "coast_sand_01", new Vector2(40f, 40f), Color.white);
                 // Open ground in the city: dusty laterite and sand, not lawn.
-                RealTextures.Dress(mats["Ground_Urban"], "coast_sand_01", new Vector2(1f, 1f), new Color(0.78f, 0.66f, 0.54f));
+                RealTextures.Dress(mats["Ground_Urban"], "coast_sand_01", new Vector2(1f, 1f), new Color(0.80f, 0.74f, 0.66f));
             }
             return mats;
         }

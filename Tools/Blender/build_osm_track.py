@@ -192,10 +192,14 @@ def build_buildings(layout, points):
 
 PAVE_IN = bt.ROAD_WIDTH / 2 + bt.SHOULDER + 0.7    # just behind the jersey barrier
 PAVE_OUT = PAVE_IN + 4.5
+VERGE_OUT = PAVE_OUT + 9.0      # grass verge between the walkway and the plots
 
 
-def build_pavements(points, fr):
-    """Interlocking-paver walkways behind the barriers wherever the road is at ground level."""
+def build_pavements(points, fr, inner=None, outer=None, z=0.12, uv_size=2.0, prefix="SIDEWALK", material="Paving"):
+    """Interlocking-paver walkways behind the barriers wherever the road is at ground level
+    (and, with other widths, the grass verges beyond them)."""
+    inner = PAVE_IN if inner is None else inner
+    outer = PAVE_OUT if outer is None else outer
     n = len(points)
     objects = []
     for c0 in range(0, n, bt.CHUNK):
@@ -207,19 +211,19 @@ def build_pavements(points, fr):
                 continue                                    # bridges have no pavement
             for side in (1, -1):
                 ring = []
-                for m, w in ((i, PAVE_IN), (j, PAVE_IN), (j, PAVE_OUT), (i, PAVE_OUT)):
+                for m, w in ((i, inner), (j, inner), (j, outer), (i, outer)):
                     p, (t, l) = points[m], fr[m]
                     q = p + l * side * w
-                    ring.append(Vector((q.x, q.y, 0.12)))
+                    ring.append(Vector((q.x, q.y, z)))
                 if in_water(ring[2]) or in_water(ring[3]):
                     continue
                 if side < 0:
                     ring.reverse()                          # keep the face pointing up
                 f = bm.faces.new([bm.verts.new(v) for v in ring])
                 for loop in f.loops:
-                    loop[uv].uv = (loop.vert.co.x / 2.0, loop.vert.co.y / 2.0)   # one paver tile per 2 m
+                    loop[uv].uv = (loop.vert.co.x / uv_size, loop.vert.co.y / uv_size)
         if bm.faces:
-            objects.append(bt.mesh_object(f"SIDEWALK_{c0 // bt.CHUNK:03d}", bm, ["Paving"]))
+            objects.append(bt.mesh_object(f"{prefix}_{c0 // bt.CHUNK:03d}", bm, [material]))
         else:
             bm.free()
     return objects
@@ -325,6 +329,7 @@ def main():
     bt.material("Balcony_White", (0.90, 0.89, 0.86), 0.7)
     bt.material("Balcony_Sand", (0.80, 0.72, 0.58), 0.8)
     bt.material("Ground_Urban", (0.52, 0.49, 0.43), 1.0)
+    bt.material("Ground", (0.30, 0.42, 0.20), 1.0)
 
     # Drive the lap anticlockwise (Ikoyi > Falomo > Victoria Island > Lekki > Link Bridge), the same
     # sense as the Expressway, so signs, gantries and billboards face the oncoming cars.
@@ -337,6 +342,7 @@ def main():
     objs.append(bt.build_bridge(points, fr))
     objs.extend(build_ground(points))
     objs.extend(build_pavements(points, fr))
+    objs.extend(build_pavements(points, fr, PAVE_OUT, VERGE_OUT, 0.08, 6.0, "VERGE", "Ground"))
     objs.extend(build_buildings(layout, points))
     objs.append(bt.build_start_gantry(points, fr))
     objs.extend(o for o in bpy.context.scene.objects if o.name.startswith("DECOR_") and o not in objs)
