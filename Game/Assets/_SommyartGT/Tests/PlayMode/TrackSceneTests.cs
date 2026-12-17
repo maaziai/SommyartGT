@@ -22,6 +22,9 @@ namespace SommyartGT.Tests.PlayMode
         [UnitySetUp]
         public IEnumerator Load()
         {
+            RaceSession.Mode = RaceMode.Practice;
+            RaceSession.Opponents = 0;
+            RaceSession.ResetPlayers(1);
             yield return SceneManager.LoadSceneAsync(Scene);
             yield return null;
         }
@@ -63,12 +66,11 @@ namespace SommyartGT.Tests.PlayMode
         public IEnumerator HeroCar_DrivesOffTheGridAndStaysOnTheRoad()
         {
             var track = Object.FindAnyObjectByType<TrackLayout>();
-            VehicleController car = Object.FindAnyObjectByType<VehicleController>();
-            if (car == null)
-            {
-                TrackLayout.GridSlot g = track.grid[0];
-                car = VehicleCatalog.Load().Spawn("SGT_Vanguard", g.position + Vector3.up * 0.5f, Quaternion.Euler(0f, g.yaw, 0f));
-            }
+            // Practice with no opponents: the race manager spawns just the player's car.
+            RaceManager race = RaceManager.Current;
+            Assert.IsNotNull(race, "race manager in the track scene");
+            yield return new WaitUntil(() => race.Phase == RacePhase.Racing);
+            VehicleController car = race.Players[0].racer.Car;
             var pedal = new Pedal();
             car.InputSource = pedal;
             car.inputEnabled = true;

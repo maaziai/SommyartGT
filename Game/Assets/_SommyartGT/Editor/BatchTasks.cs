@@ -30,6 +30,24 @@ namespace SommyartGT.EditorTools
             Report(TrackBuilder.Build());
         });
 
+        public static void BuildFrontend() => Run("BuildFrontend", () =>
+        {
+            AssetDatabase.Refresh();
+            Report(FrontendBuilder.Build());
+        });
+
+        /// <summary>Rebuilds every generated asset and scene, in dependency order.</summary>
+        public static void BuildAll() => Run("BuildAll", () =>
+        {
+            AssetDatabase.Refresh();
+            Debug.Log(VehicleFactory.BuildAll());
+            Debug.Log(DriveTestSceneBuilder.Build());
+            Report(TrackBuilder.Build());
+            Report(FrontendBuilder.Build());
+        });
+
+        public static void TrackShots() => Run("TrackShots", () => Debug.Log(SceneShots.Track()));
+
         /// <summary>Logs a builder's summary and fails the task if it reports a problem.</summary>
         private static void Report(string summary)
         {
