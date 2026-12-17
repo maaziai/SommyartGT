@@ -77,6 +77,80 @@ namespace SommyartGT.Tests.PlayMode
             }
         }
 
+        private Button Find(string label, int nth = 0)
+        {
+            foreach (Button b in _menu.GetComponentsInChildren<Button>(false))
+            {
+                Text t = b.GetComponentInChildren<Text>();
+                if ((b.name == label || (t != null && t.text == label)) && nth-- == 0) return b;
+            }
+            Assert.Fail($"No visible button '{label}' on screen {Current}");
+            return null;
+        }
+
+        [UnityTest]
+        public IEnumerator Garage_UpgradeSpendsCreditsAndRaisesTheLevel()
+        {
+            Press("GARAGE");
+            yield return null;
+            string car = SaveSystem.Data.selectedCar;
+            int credits = SaveSystem.Data.credits;
+            int price = SaveSystem.NextUpgradePrice(car, 0);
+            Press("Engine");
+            yield return null;
+            Assert.AreEqual(1, SaveSystem.UpgradesFor(car).engine, "engine level 1");
+            Assert.AreEqual(credits - price, SaveSystem.Data.credits);
+            Assert.That(SaveSystem.TuningFor(car).powerMultiplier, Is.GreaterThan(1f));
+            StringAssert.Contains("ENGINE  |", Find("Engine").GetComponentInChildren<Text>().text, "button shows the new level");
+        }
+
+        [UnityTest]
+        public IEnumerator Garage_BuyACar()
+        {
+            SaveSystem.Data.credits = 30000;
+            SaveSystem.Save();
+            Press("GARAGE");
+            yield return null;
+            // Step through the cars to the Zuma (25,000 credits).
+            var catalog = SommyartGT.Vehicles.VehicleCatalog.Load();
+            FieldInfo index = typeof(MainMenu).GetField("_carIndex", BindingFlags.NonPublic | BindingFlags.Instance);
+            for (int i = 0; i < catalog.cars.Length && catalog.cars[(int)index.GetValue(_menu)].spec.carId != "SGT_Zuma"; i++)
+            {
+                Press("CAR >");
+                yield return null;
+            }
+            Press("BUY");
+            yield return null;
+            Assert.IsTrue(SaveSystem.Owns("SGT_Zuma"), "Zuma bought");
+            Assert.AreEqual(5000, SaveSystem.Data.credits);
+        }
+
+        [UnityTest]
+        public IEnumerator Customise_SavesThePaint()
+        {
+            Press("GARAGE");
+            yield return null;
+            string car = SaveSystem.Data.selectedCar;
+            Press("CUSTOMISE PAINT, RIMS & SPOILER");
+            yield return null;
+            Assert.AreEqual("Customise", Current);
+            Find("Swatch", 3).onClick.Invoke();
+            Press("SAVE");
+            yield return null;
+            var look = new PlayerSlot();
+            SaveSystem.LoadLook(car, look, Color.black);
+            Assert.AreEqual(MainMenu.PaintSwatches[3], look.paint, "chosen paint saved");
+        }
+
+        [UnityTest]
+        public IEnumerator Career_LaterEventsLockedUntilPodiums()
+        {
+            Press("CAREER MODE");
+            yield return null;
+            Assert.IsTrue(Find(MainMenu.CareerEvents[0].name).interactable, "first event open");
+            Assert.IsFalse(Find(MainMenu.CareerEvents[1].name).interactable, "second event locked on a new save");
+        }
+
         [UnityTest]
         public IEnumerator QuickRace_FromMenuToTheGrid()
         {
