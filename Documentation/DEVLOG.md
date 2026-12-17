@@ -77,3 +77,12 @@
 - `MainMenu` scene: splash, main menu (Play, Garage, Career Mode, Multiplayer, Settings, Quit), mode select, car select with stat bars, track select with weather and time of day, race prep, plus the garage, customisation, career and multiplayer screens (finished in later milestones). Every button does something.
 - Player 2 keyboard scheme (WASD, left Shift handbrake, T/G shift, V camera, P pause).
 - Tests: edit-mode 91 of 91 (adds the save system), play-mode 29 of 29. New: a race with 3 AI starts after the countdown and the AI drive away on the road; an AI completes a lap; a teleport cut does not count but a full lap does and ends the 1-lap race with results and credits; the menu test presses each main-menu button and goes from Main Menu through Quick Race, car, track and prep to the grid. The menu test found a crash when the multiplayer screen was built before two player slots existed; fixed.
+
+## 2026-12-15 (late night): Milestone 5, local split-screen
+
+- Branch `milestone-5/split-screen` (stacked on Milestone 4).
+- Multiplayer menu: each player picks controls (keyboard arrows, keyboard WASD, gamepad 1, gamepad 2) and a car; the menu warns and blocks the start if both players pick the same controls or a needed gamepad is not connected.
+- In the race each player gets half of the screen with their own camera rig (Cinemachine output channels keep the two views apart), their own HUD tagged PLAYER 1 or PLAYER 2, their own camera button and the shared pause. One audio listener follows player 1.
+- Fixed: the HUD could start before the race manager had spawned the cars and then show nothing. The race manager now runs first.
+- Tests: play-mode adds two split-screen tests (each camera covers its half and follows its own car, both HUD tags show; W/D move only player 2 and Up/Left only player 1). Full run: edit-mode 91 of 91, play-mode 35 of 35.
+- Needs a person: two physical gamepads at once. Gamepad bindings are in place but no gamepad was connected here.
