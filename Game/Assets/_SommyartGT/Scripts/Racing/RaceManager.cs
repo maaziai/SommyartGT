@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using SommyartGT.Cameras;
 using SommyartGT.Environment;
@@ -143,7 +143,9 @@ namespace SommyartGT.Racing
         private PlayerView CreatePlayerView(int index, int count, RacerProgress racer, PlayerSlot slot)
         {
             var input = racer.gameObject.AddComponent<PlayerVehicleInput>();
-            input.Configure(slot.scheme, slot.gamepadIndex);
+            // One player drives with any keyboard, pad or touch; split-screen players are kept to their own devices.
+            if (count == 1) input.Configure("", 0);
+            else input.Configure(slot.scheme, slot.gamepadIndex);
             racer.Car.InputSource = input;
 
             Camera cam;
@@ -230,6 +232,7 @@ namespace SommyartGT.Racing
             {
                 racer.MarkFinished(Clock);
                 _finishOrder.Add(racer);
+                UpdatePositions();   // listeners read the final place
                 RacerFinished?.Invoke(racer);
                 if (racer.playerIndex >= 0)
                 {

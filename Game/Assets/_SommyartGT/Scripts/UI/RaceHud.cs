@@ -32,9 +32,12 @@ namespace SommyartGT.UI
         private string _centreText;
         private float _centreUntil;
 
-        private void Start()
+        private System.Collections.IEnumerator Start()
         {
             _race = RaceManager.Current != null ? RaceManager.Current : FindAnyObjectByType<RaceManager>();
+            // The field is spawned in RaceManager.Start; build the HUD only once the players exist.
+            while (_race != null && _race.Players.Count == 0) yield return null;
+            if (_race == null) yield break;
             _canvas = UIKit.CreateCanvas("HUD", 10);
             _canvas.transform.SetParent(transform, false);
             BuildMapTexture();

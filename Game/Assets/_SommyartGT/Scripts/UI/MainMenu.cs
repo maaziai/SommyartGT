@@ -66,6 +66,7 @@ namespace SommyartGT.UI
             BuildRacePrep();
             _screens["Settings"] = SettingsPanel.Build(_canvas.transform, Back).gameObject;
             _screens["Controls"] = ControlsGuide.Build(_canvas.transform, Back).gameObject;
+            _notice.transform.SetAsLastSibling();
 
             string first = SceneFlow.NextMenuScreen switch
             {
@@ -75,13 +76,30 @@ namespace SommyartGT.UI
             };
             ShowScreen(first, false);
             SaveSystem.Changed += UpdateCredits;
+            SaveSystem.SaveFailed += ShowSaveError;
             UpdateCredits();
+            if (SaveSystem.LoadFailed) ShowSaveError("Your save could not be read. A copy was kept; a new profile was started.");
         }
 
-        private void OnDestroy() => SaveSystem.Changed -= UpdateCredits;
+        private void OnDestroy()
+        {
+            SaveSystem.Changed -= UpdateCredits;
+            SaveSystem.SaveFailed -= ShowSaveError;
+        }
+
+        private Text _notice;
+        private float _noticeUntil;
+
+        private void ShowSaveError(string message)
+        {
+            if (_notice == null) return;
+            _notice.text = message;
+            _noticeUntil = Time.unscaledTime + 6f;
+        }
 
         private void Update()
         {
+            if (_notice != null && _notice.text.Length > 0 && Time.unscaledTime > _noticeUntil) _notice.text = "";
             if (_current == "Splash")
             {
                 bool any = (Keyboard.current != null && Keyboard.current.anyKey.wasPressedThisFrame)
@@ -108,8 +126,16 @@ namespace SommyartGT.UI
             showroom.gameObject.SetActive(name is "Main" or "CarSelect" or "Garage" or "Customise" or "Splash" or "Multiplayer");
             switch (name)
             {
-                case "CarSelect": _refreshCarSelect?.Invoke(); break;
-                case "Garage": _refreshGarage?.Invoke(); break;
+                case "CarSelect":
+                    // Opening the screen starts on the player's current car; NEXT/PREV then move freely.
+                    if (remember) _carIndex = Mathf.Max(0, _catalog.IndexOf(RaceSession.Players[Mathf.Min(_playerEditing, RaceSession.Players.Count - 1)].carId));
+                    _refreshCarSelect?.Invoke();
+                    break;
+                case "Garage":
+                    if (remember || !_garageOpened) _carIndex = Mathf.Max(0, _catalog.IndexOf(SaveSystem.Data.selectedCar));
+                    _garageOpened = true;
+                    _refreshGarage?.Invoke();
+                    break;
                 case "Customise": _refreshCustom?.Invoke(); break;
                 case "Main": showroom.Show(SaveSystem.Data.selectedCar); ApplyLook(showroom, RaceSession.Players[0]); break;
             }
@@ -130,7 +156,7 @@ namespace SommyartGT.UI
             return rt;
         }
 
-        private RectTransform SidePanel(RectTransform screen, string title, string subtitle = null)
+        private RectTransform SidePanel(RectTransform screen, string title, string subtitle = null, bool scroll = false)
         {
             Image panel = UIKit.Panel("Panel", screen, Brand.CarbonPanel);
             panel.rectTransform.Place(new Vector2(0f, 0f), new Vector2(0f, 1f), new Vector2(60f, 60f), new Vector2(700f, -140f));
@@ -143,6 +169,26 @@ namespace SommyartGT.UI
             }
             RectTransform list = UIKit.Rect("List", panel.transform).Place(Vector2.zero, Vector2.one, new Vector2(40f, 40f),
                 new Vector2(-40f, subtitle != null ? -160f : -120f));
+            if (scroll)
+            {
+                // Taller than the panel at 1080p: scroll, and follow the selected button with a pad.
+                list.gameObject.AddComponent<Image>().color = new Color(0f, 0f, 0f, 0.01f);
+                list.gameObject.AddComponent<RectMask2D>();
+                var sr = list.gameObject.AddComponent<ScrollRect>();
+                RectTransform content = UIKit.Rect("Content", list);
+                content.anchorMin = new Vector2(0f, 1f);
+                content.anchorMax = Vector2.one;
+                content.pivot = new Vector2(0.5f, 1f);
+                content.offsetMin = content.offsetMax = Vector2.zero;
+                content.gameObject.AddComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+                sr.content = content;
+                sr.horizontal = false;
+                sr.movementType = ScrollRect.MovementType.Clamped;
+                sr.scrollSensitivity = 40f;
+                list.gameObject.AddComponent<ScrollToSelected>();
+                UIKit.VerticalList(content, 14f);
+                return content;
+            }
             UIKit.VerticalList(list, 14f);
             return list;
         }
@@ -174,6 +220,8 @@ namespace SommyartGT.UI
             }
             _credits = UIKit.Label("Credits", bar.transform, "", 32, TextAnchor.MiddleRight, Brand.Gold, FontStyle.Bold);
             _credits.rectTransform.Place(new Vector2(0.5f, 0f), Vector2.one, Vector2.zero, new Vector2(-40f, 0f));
+            _notice = UIKit.Label("Notice", _canvas.transform, "", 26, TextAnchor.MiddleCenter, Brand.Red, FontStyle.Bold);
+            _notice.rectTransform.Place(new Vector2(0f, 1f), Vector2.one, new Vector2(0f, -150f), new Vector2(0f, -104f));
             Image stripe = UIKit.Panel("Stripe", bar.transform, Brand.Red);
             stripe.rectTransform.Place(Vector2.zero, new Vector2(1f, 0f), Vector2.zero, new Vector2(0f, 4f));
         }
@@ -285,8 +333,6 @@ namespace SommyartGT.UI
 
             _refreshCarSelect = () =>
             {
-                string current = RaceSession.Players[Mathf.Min(_playerEditing, RaceSession.Players.Count - 1)].carId;
-                if (_carIndexFor != current) { _carIndex = Mathf.Max(0, _catalog.IndexOf(current)); _carIndexFor = current; }
                 VehicleSpec spec = _catalog.cars[_carIndex].spec;
                 who.text = RaceSession.Mode == RaceMode.Multiplayer ? $"PLAYER {_playerEditing + 1}" : "";
                 name.text = spec.displayName.ToUpper();
@@ -302,12 +348,11 @@ namespace SommyartGT.UI
             };
         }
 
-        private string _carIndexFor;
+        private bool _garageOpened;
 
         private void StepCar(int d)
         {
             _carIndex = (_carIndex + d + _catalog.cars.Length) % _catalog.cars.Length;
-            _carIndexFor = _catalog.cars[_carIndex].spec.carId;
         }
 
         private class Bars
@@ -378,7 +423,7 @@ namespace SommyartGT.UI
         private void BuildGarage()
         {
             RectTransform s = NewScreen("Garage");
-            RectTransform list = SidePanel(s, "GARAGE");
+            RectTransform list = SidePanel(s, "GARAGE", scroll: true);
             Text name = UIKit.Label("Name", list, "", 38, TextAnchor.MiddleLeft, Brand.White, FontStyle.Bold);
             UIKit.Height(name, 50f);
             var bars = StatBars(list);
@@ -416,7 +461,6 @@ namespace SommyartGT.UI
 
             _refreshGarage = () =>
             {
-                if (_carIndexFor == null) { _carIndex = Mathf.Max(0, _catalog.IndexOf(SaveSystem.Data.selectedCar)); _carIndexFor = SaveSystem.Data.selectedCar; }
                 VehicleSpec spec = _catalog.cars[_carIndex].spec;
                 bool owned = SaveSystem.Owns(spec.carId);
                 bool mine = SaveSystem.Data.selectedCar == spec.carId;
@@ -457,9 +501,11 @@ namespace SommyartGT.UI
             Text paintLabel = UIKit.Label("PaintLabel", list, "PAINT", 24, TextAnchor.LowerLeft, Brand.Dim);
             UIKit.Height(paintLabel, 32f);
             RectTransform grid = UIKit.Rect("Swatches", list);
-            UIKit.Height(grid, 140f);
+            UIKit.Height(grid, 120f);
             var g = grid.gameObject.AddComponent<GridLayoutGroup>();
-            g.cellSize = new Vector2(84f, 60f);
+            g.constraint = GridLayoutGroup.Constraint.FixedColumnCount;
+            g.constraintCount = 6;
+            g.cellSize = new Vector2(76f, 52f);   // 6 x 76 + 5 x 12 = 516, inside the 560 px list
             g.spacing = new Vector2(12f, 12f);
             foreach (Color c in PaintSwatches)
             {
@@ -478,7 +524,7 @@ namespace SommyartGT.UI
                 d => { look.spoiler = (Mathf.Max(0, look.spoiler) + d + VehicleAppearance.SpoilerCount) % VehicleAppearance.SpoilerCount; ApplyLook(showroom, look); });
             MenuButton(list, "SAVE", () =>
             {
-                SaveSystem.SaveLook(look.carId, look.paint, look.rimColour, look.rimStyle, look.spoiler);
+                if (!SaveSystem.SaveLook(look.carId, look.paint, look.rimColour, look.rimStyle, look.spoiler)) return;   // stay; the notice says why
                 if (RaceSession.Players[0].carId == look.carId) SaveSystem.LoadLook(look.carId, RaceSession.Players[0], look.paint);
                 Back();
             }, 72f);
@@ -488,7 +534,8 @@ namespace SommyartGT.UI
             {
                 VehicleSpec spec = _catalog.cars[_carIndex].spec;
                 SaveSystem.LoadLook(spec.carId, look, spec.defaultPaint);
-                if (look.spoiler < 0) look.spoiler = showroom.Appearance != null ? showroom.Appearance.Spoiler : 0;
+                showroom.Show(spec.carId);
+                if (look.spoiler < 0) look.spoiler = VehicleAppearance.DefaultSpoilerOf(_catalog.Get(spec.carId).prefab);
                 rimColourIndex = 0;
                 for (int i = 0; i < rimColours.Length; i++)
                     if (Vector4.Distance(rimColours[i], look.rimColour) < 0.02f) rimColourIndex = i;
@@ -604,7 +651,6 @@ namespace SommyartGT.UI
                 {
                     _playerEditing = player;
                     _afterCarSelect = "Multiplayer";
-                    _carIndexFor = null;
                     ShowScreen("CarSelect");
                 }, 64f);
                 refreshers.Add(() => car.SetLabel($"PLAYER {player + 1} CAR: {_catalog.Get(RaceSession.Players[player].carId).spec.displayName.ToUpper()}"));

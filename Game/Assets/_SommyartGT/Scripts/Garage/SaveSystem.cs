@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.IO;
 using SommyartGT.Racing;
@@ -67,54 +67,105 @@ namespace SommyartGT.Garage
         }
 
         public static event Action Changed;
+        /// <summary>Raised with a message for the player when progress could not be written.</summary>
+        public static event Action<string> SaveFailed;
+
+        private static string BackupPath => FilePath + ".bak";
+
+        /// <summary>True when the last Load found a save it could not read (a corrupt copy is kept).</summary>
+        public static bool LoadFailed { get; private set; }
 
         public static void Load()
         {
+            LoadFailed = false;
+            _data = TryRead(FilePath, out bool mainBroken);
+            if (_data == null && File.Exists(BackupPath))
+            {
+                _data = TryRead(BackupPath, out _);
+                if (_data != null) Debug.LogWarning("Save file was unreadable; restored progress from the backup.");
+            }
+            if (_data == null && mainBroken)
+            {
+                // Keep the unreadable file so progress is never silently thrown away.
+                LoadFailed = true;
+                try { File.Copy(FilePath, FilePath + ".corrupt", true); } catch (Exception) { }
+                Debug.LogError("Save file could not be read; a copy was kept as .corrupt and a new profile started.");
+            }
+            _data ??= new SaveData();
+            _data.ownedCars ??= new List<string>();
+            _data.upgrades ??= new List<CarUpgrades>();
+            _data.bestLaps ??= new List<BestLap>();
+            _data.careerPlaces ??= new List<int>();
+            if (_data.ownedCars.Count == 0) _data.ownedCars.Add("SGT_Vanguard");
+        }
+
+        private static SaveData TryRead(string path, out bool broken)
+        {
+            broken = false;
+            if (!File.Exists(path)) return null;
             try
             {
-                _data = File.Exists(FilePath) ? JsonUtility.FromJson<SaveData>(File.ReadAllText(FilePath)) : null;
+                SaveData d = JsonUtility.FromJson<SaveData>(File.ReadAllText(path));
+                broken = d == null;
+                return d;
             }
             catch (Exception e)
             {
-                Debug.LogWarning($"Save file could not be read, starting fresh: {e.Message}");
-                _data = null;
+                Debug.LogWarning($"Could not read {Path.GetFileName(path)}: {e.Message}");
+                broken = true;
+                return null;
             }
-            _data ??= new SaveData();
         }
 
-        public static void Save()
+        /// <summary>
+        /// Writes the save atomically: a temp file is written first, then swapped in, keeping the
+        /// previous save as a backup. Returns false (and keeps the old file) if anything fails.
+        /// </summary>
+        public static bool Save()
         {
+            bool ok;
+            string tmp = FilePath + ".tmp";
             try
             {
-                string tmp = FilePath + ".tmp";
+                string dir = Path.GetDirectoryName(FilePath);
+                if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
                 File.WriteAllText(tmp, JsonUtility.ToJson(Data, true));
-                if (File.Exists(FilePath)) File.Delete(FilePath);
-                File.Move(tmp, FilePath);
+                if (File.Exists(FilePath)) File.Replace(tmp, FilePath, BackupPath, true);
+                else File.Move(tmp, FilePath);
+                ok = true;
             }
             catch (Exception e)
             {
                 Debug.LogError($"Could not save progress: {e.Message}");
+                SaveFailed?.Invoke("Could not save progress. Check free disk space.");
+                try { if (File.Exists(tmp)) File.Delete(tmp); } catch (Exception) { }
+                ok = false;
             }
             Changed?.Invoke();
+            return ok;
         }
 
-        /// <summary>Starts a new career: deletes the save file.</summary>
-        public static void ResetProgress()
+        /// <summary>Starts a new career with a fresh profile.</summary>
+        public static bool ResetProgress()
         {
             _data = new SaveData();
-            Save();
+            return Save();
         }
 
         // --- Cars ------------------------------------------------------------------------
         public static bool Owns(string carId) => Data.ownedCars.Contains(carId);
 
+        /// <summary>Buys a car; undone again if the purchase cannot be saved.</summary>
         public static bool TryBuyCar(string carId, int price)
         {
             if (Owns(carId) || Data.credits < price) return false;
             Data.credits -= price;
             Data.ownedCars.Add(carId);
-            Save();
-            return true;
+            if (Save()) return true;
+            Data.credits += price;
+            Data.ownedCars.Remove(carId);
+            Changed?.Invoke();
+            return false;
         }
 
         public static CarUpgrades UpgradesFor(string carId)
@@ -157,9 +208,13 @@ namespace SommyartGT.Garage
             if (price < 0 || Data.credits < price || !Owns(carId)) return false;
             Data.credits -= price;
             CarUpgrades u = UpgradesFor(carId);
-            SetLevel(u, kind, GetLevel(u, kind) + 1);
-            Save();
-            return true;
+            int level = GetLevel(u, kind);
+            SetLevel(u, kind, level + 1);
+            if (Save()) return true;
+            Data.credits += price;
+            SetLevel(u, kind, level);
+            Changed?.Invoke();
+            return false;
         }
 
         /// <summary>Handling and power multipliers for a car's bought upgrades.</summary>
@@ -177,14 +232,14 @@ namespace SommyartGT.Garage
 
         public static void ApplyUpgrades(VehicleController car, string carId) => car.ApplyTuning(TuningFor(carId));
 
-        public static void SaveLook(string carId, Color paint, Color rims, int rimStyle, int spoiler)
+        public static bool SaveLook(string carId, Color paint, Color rims, int rimStyle, int spoiler)
         {
             CarUpgrades u = UpgradesFor(carId);
             u.paintR = paint.r; u.paintG = paint.g; u.paintB = paint.b;
             u.rimR = rims.r; u.rimG = rims.g; u.rimB = rims.b;
             u.rimStyle = rimStyle;
             u.spoiler = spoiler;
-            Save();
+            return Save();
         }
 
         /// <summary>Copies the saved look of a car into a race player slot.</summary>

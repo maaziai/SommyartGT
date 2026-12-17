@@ -1,4 +1,4 @@
-﻿using System.IO;
+using System.IO;
 using SommyartGT.Audio;
 using SommyartGT.Core;
 using SommyartGT.UI;
@@ -76,9 +76,10 @@ namespace SommyartGT.EditorTools
             menu.keyArt = keyArt;
 
             bool saved = EditorSceneManager.SaveScene(scene, ScenePath);
+            if (!saved) return "Frontend: FAILED to save scene";
             DriveTestSceneBuilder.AddToBuildSettings(ScenePath);
-            PointBootstrapAtMenu();
-            return saved ? $"Frontend: {ScenePath} saved" : "Frontend: FAILED to save scene";
+            string boot = PointBootstrapAtMenu();
+            return boot == null ? $"Frontend: {ScenePath} saved" : $"Frontend: FAILED, {boot}";
         }
 
         private static void AddLight(string name, Vector3 position, Color colour, float intensity)
@@ -111,20 +112,29 @@ namespace SommyartGT.EditorTools
         }
 
         /// <summary>The Bootstrap scene loads the main menu first.</summary>
-        private static void PointBootstrapAtMenu()
+        /// <returns>Null when done, else what went wrong.</returns>
+        private static string PointBootstrapAtMenu()
         {
             Scene boot = EditorSceneManager.OpenScene(ProjectSetup.BootstrapScenePath, OpenSceneMode.Additive);
+            int loaders = 0;
             foreach (GameObject root in boot.GetRootGameObjects())
             {
                 foreach (SceneLoader loader in root.GetComponentsInChildren<SceneLoader>(true))
                 {
                     var so = new SerializedObject(loader);
-                    so.FindProperty("sceneToLoad").stringValue = "MainMenu";
+                    so.FindProperty("sceneToLoad").stringValue = SceneFlow.MainMenuScene;
                     so.ApplyModifiedPropertiesWithoutUndo();
+                    loaders++;
                 }
             }
-            EditorSceneManager.SaveScene(boot);
+            bool saved = loaders > 0 && EditorSceneManager.SaveScene(boot);
             EditorSceneManager.CloseScene(boot, true);
+            if (loaders == 0) return "Bootstrap scene has no SceneLoader, so the game would not reach the menu";
+            if (!saved) return "could not save the Bootstrap scene";
+            // Bootstrap must be the enabled first scene, and the menu it loads must be in the build.
+            ProjectSetup.MergeIntoBuildSettings(ProjectSetup.BootstrapScenePath);
+            DriveTestSceneBuilder.AddToBuildSettings(ScenePath);
+            return null;
         }
     }
 }

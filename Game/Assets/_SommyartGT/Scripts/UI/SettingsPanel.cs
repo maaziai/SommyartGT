@@ -1,7 +1,8 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using SommyartGT.Controls;
 using SommyartGT.Core;
+using SommyartGT.InputHandling;
 using SommyartGT.Racing;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -19,12 +20,21 @@ namespace SommyartGT.UI
         public static RectTransform Build(Transform parent, Action onBack)
         {
             RectTransform holder = UIKit.Rect("Settings", parent).Fill();
+            holder.gameObject.AddComponent<SettingsPanelState>();
             Populate(holder, onBack);
             return holder;
         }
 
         private static void Populate(RectTransform holder, Action onBack)
         {
+            var state = holder.GetComponent<SettingsPanelState>();
+            state.refreshers.Clear();
+            Func<Transform, string, Func<string>, Action<int>, Action> row = (p, l, v, c) =>
+            {
+                Action r = UIKit.OptionRow(p, l, v, c);
+                state.refreshers.Add(r);
+                return r;
+            };
             Image dim = UIKit.Panel("Dim", holder, new Color(0f, 0f, 0f, 0.8f));
             dim.rectTransform.Fill();
             Image box = UIKit.Panel("Box", dim.transform, Brand.CarbonPanel);
@@ -38,18 +48,18 @@ namespace SommyartGT.UI
             fitter.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
 
             Section(content, "GRAPHICS");
-            UIKit.OptionRow(content, "Quality preset", () => GameSettings.QualityNames[GameSettings.Quality],
+            row(content, "Quality preset", () => GameSettings.QualityNames[GameSettings.Quality],
                 d => GameSettings.Quality = Wrap(GameSettings.Quality + d, GameSettings.QualityNames.Length));
-            UIKit.OptionRow(content, "Resolution scale", () => $"{Mathf.RoundToInt(GameSettings.RenderScale * 100f)}%",
+            row(content, "Resolution scale", () => $"{Mathf.RoundToInt(GameSettings.RenderScale * 100f)}%",
                 d => GameSettings.RenderScale = Mathf.Clamp(Mathf.Round((GameSettings.RenderScale + d * 0.1f) * 10f) / 10f, 0.5f, 1f));
-            UIKit.OptionRow(content, "Frame rate limit", () => GameSettings.FrameCaps[GameSettings.FrameCapIndex] is var c && c > 0 ? $"{c} FPS" : "Unlimited",
+            row(content, "Frame rate limit", () => GameSettings.FrameCaps[GameSettings.FrameCapIndex] is var c && c > 0 ? $"{c} FPS" : "Unlimited",
                 d => GameSettings.FrameCapIndex = Wrap(GameSettings.FrameCapIndex + d, GameSettings.FrameCaps.Length));
             if (!Application.isMobilePlatform)
             {
-                UIKit.OptionRow(content, "Display", () => GameSettings.Fullscreen ? "Fullscreen" : "Windowed",
+                row(content, "Display", () => GameSettings.Fullscreen ? "Fullscreen" : "Windowed",
                     _ => GameSettings.Fullscreen = !GameSettings.Fullscreen);
             }
-            UIKit.OptionRow(content, "Camera shake", () => GameSettings.CameraShake ? "On" : "Off",
+            row(content, "Camera shake", () => GameSettings.CameraShake ? "On" : "Off",
                 _ => GameSettings.CameraShake = !GameSettings.CameraShake);
 
             Section(content, "AUDIO");
@@ -59,34 +69,37 @@ namespace SommyartGT.UI
             UIKit.Slider(content, "Engines", 0f, 1f, GameSettings.EngineVolume, v => GameSettings.EngineVolume = v);
 
             Section(content, "DRIVER AIDS (NEXT RACE)");
-            UIKit.OptionRow(content, "Gearbox", () => RaceSession.AutomaticGearbox ? "Automatic" : "Manual (E / Q)",
+            row(content, "Gearbox", () => RaceSession.AutomaticGearbox ? "Automatic" : "Manual (E / Q)",
                 _ => RaceSession.AutomaticGearbox = !RaceSession.AutomaticGearbox);
-            UIKit.OptionRow(content, "ABS", () => RaceSession.Abs ? "On" : "Off", _ => RaceSession.Abs = !RaceSession.Abs);
-            UIKit.OptionRow(content, "Traction control", () => RaceSession.TractionControl ? "On" : "Off",
+            row(content, "ABS", () => RaceSession.Abs ? "On" : "Off", _ => RaceSession.Abs = !RaceSession.Abs);
+            row(content, "Traction control", () => RaceSession.TractionControl ? "On" : "Off",
                 _ => RaceSession.TractionControl = !RaceSession.TractionControl);
-            UIKit.OptionRow(content, "Stability control", () => RaceSession.StabilityControl ? "On" : "Off",
+            row(content, "Stability control", () => RaceSession.StabilityControl ? "On" : "Off",
                 _ => RaceSession.StabilityControl = !RaceSession.StabilityControl);
             if (Application.isMobilePlatform)
             {
-                UIKit.OptionRow(content, "Touch steering", () => GameSettings.TouchSteerTilt ? "Tilt" : "Buttons",
+                row(content, "Touch steering", () => GameSettings.TouchSteerTilt ? "Tilt" : "Buttons",
                     _ => GameSettings.TouchSteerTilt = !GameSettings.TouchSteerTilt);
             }
 
             Section(content, "KEYBOARD CONTROLS (CLICK TO CHANGE)");
-            AddRebindRows(content);
+            AddRebindRows(content, state);
 
             RectTransform buttons = UIKit.Rect("Buttons", box.transform).Place(Vector2.zero, new Vector2(1f, 0f), new Vector2(48f, 28f), new Vector2(-48f, 100f));
             var h = buttons.gameObject.AddComponent<HorizontalLayoutGroup>();
             h.spacing = 20f;
             h.childControlWidth = h.childControlHeight = true;
             h.childForceExpandWidth = true;
-            Button back = UIKit.Button("Back", buttons, "BACK", () => onBack?.Invoke());
+            Button back = UIKit.Button("Back", buttons, "BACK", () => { state.CancelRebind(); onBack?.Invoke(); });
             UIKit.Button("Defaults", buttons, "RESET TO DEFAULTS", () =>
             {
+                state.CancelRebind();
                 GameSettings.ResetAll();
+                RaceSession.AutomaticGearbox = RaceSession.Abs = RaceSession.TractionControl = RaceSession.StabilityControl = true;
                 var controls = new SommyartGTControls();
                 BindingOverrideStore.Reset(controls.asset);
                 controls.Dispose();
+                ApplyBindingsToLivePlayers(true);
                 UnityEngine.Object.Destroy(dim.gameObject);
                 Populate(holder, onBack);
             });
@@ -119,9 +132,38 @@ namespace SommyartGT.UI
             return content;
         }
 
-        private static void AddRebindRows(Transform parent)
+        /// <summary>Pushes the saved key bindings into every car a player is driving right now.</summary>
+        private static void ApplyBindingsToLivePlayers(bool reset)
+        {
+            foreach (PlayerVehicleInput input in UnityEngine.Object.FindObjectsByType<PlayerVehicleInput>())
+            {
+                if (input.Controls == null) continue;
+                if (reset) input.Controls.asset.RemoveAllBindingOverrides();
+                else BindingOverrideStore.Load(input.Controls.asset);
+            }
+        }
+
+        /// <summary>The keyboard key another binding already uses, or null if the key is free.</summary>
+        private static string ClashFor(InputActionAsset asset, InputAction action, int index)
+        {
+            string path = action.bindings[index].effectivePath;
+            foreach (InputActionMap map in asset.actionMaps)
+                foreach (InputAction a in map.actions)
+                    for (int i = 0; i < a.bindings.Count; i++)
+                    {
+                        if (a == action && i == index) continue;
+                        InputBinding b = a.bindings[i];
+                        if (b.isComposite || string.IsNullOrEmpty(b.groups) || !b.groups.Contains("Keyboard")) continue;
+                        if (string.Equals(b.effectivePath, path, StringComparison.OrdinalIgnoreCase)) return a.name;
+                    }
+            return null;
+        }
+
+        private static void AddRebindRows(Transform parent, SettingsPanelState state)
         {
             var controls = new SommyartGTControls();
+            state.controls?.Dispose();
+            state.controls = controls;
             BindingOverrideStore.Load(controls.asset);
             foreach (InputAction action in controls.Driving.Get().actions)
             {
@@ -131,7 +173,7 @@ namespace SommyartGT.UI
                     if (b.isComposite || string.IsNullOrEmpty(b.groups)) continue;
                     if (!Array.Exists(b.groups.Split(';'), g => g == "Keyboard")) continue;
                     string name = action.name + (b.isPartOfComposite ? $" ({PartName(b.name)})" : "");
-                    AddRebindRow(parent, controls, action, i, name);
+                    AddRebindRow(parent, state, controls, action, i, name);
                 }
             }
         }
@@ -143,7 +185,7 @@ namespace SommyartGT.UI
             _ => part,
         };
 
-        private static void AddRebindRow(Transform parent, SommyartGTControls controls, InputAction action, int index, string label)
+        private static void AddRebindRow(Transform parent, SettingsPanelState state, SommyartGTControls controls, InputAction action, int index, string label)
         {
             RectTransform row = UIKit.Rect(label, parent);
             UIKit.Height(row, 60f);
@@ -153,21 +195,33 @@ namespace SommyartGT.UI
             Button key = null;
             key = UIKit.Button("Key", row, action.GetBindingDisplayString(index), () =>
             {
+                state.CancelRebind();
                 key.SetLabel("Press a key... (Esc cancels)");
                 action.Disable();
-                action.PerformInteractiveRebinding(index)
+                string before = action.bindings[index].overridePath;
+                state.rebind = action.PerformInteractiveRebinding(index)
                     .WithControlsHavingToMatchPath("<Keyboard>")
                     .WithCancelingThrough("<Keyboard>/escape")
                     .OnComplete(op =>
                     {
-                        op.Dispose();
+                        state.Finish(op);
+                        string clash = ClashFor(controls.asset, action, index);
+                        if (clash != null)
+                        {
+                            // Two controls on one key would fight (and split-screen players would share it).
+                            if (string.IsNullOrEmpty(before)) action.RemoveBindingOverride(index);
+                            else action.ApplyBindingOverride(index, before);
+                            key.SetLabel($"Used by {Nice(clash)}: {action.GetBindingDisplayString(index)}");
+                            return;
+                        }
                         BindingOverrideStore.Save(controls.asset);
+                        ApplyBindingsToLivePlayers(false);
                         key.SetLabel(action.GetBindingDisplayString(index));
                     })
                     .OnCancel(op =>
                     {
-                        op.Dispose();
-                        key.SetLabel(action.GetBindingDisplayString(index));
+                        state.Finish(op);
+                        if (key != null) key.SetLabel(action.GetBindingDisplayString(index));
                     })
                     .Start();
             }, 26);
@@ -183,6 +237,44 @@ namespace SommyartGT.UI
                 sb.Append(s[i]);
             }
             return sb.ToString();
+        }
+    }
+
+    /// <summary>
+    /// Per-panel state: refreshes the option rows each time the panel opens (values can change
+    /// elsewhere, such as driver aids in race setup) and owns any key rebind in progress so it
+    /// can be cancelled when the panel closes.
+    /// </summary>
+    public class SettingsPanelState : MonoBehaviour
+    {
+        public readonly List<Action> refreshers = new List<Action>();
+        public InputActionRebindingExtensions.RebindingOperation rebind;
+        public SommyartGTControls controls;
+
+        private void OnEnable()
+        {
+            foreach (Action r in refreshers) r();
+        }
+
+        private void OnDisable() => CancelRebind();
+
+        private void OnDestroy()
+        {
+            CancelRebind();
+            controls?.Dispose();
+        }
+
+        public void CancelRebind()
+        {
+            // Cancel runs the OnCancel callback, which disposes the operation and resets the label.
+            if (rebind != null && !rebind.completed && !rebind.canceled) rebind.Cancel();
+            rebind = null;
+        }
+
+        public void Finish(InputActionRebindingExtensions.RebindingOperation op)
+        {
+            if (rebind == op) rebind = null;
+            op.Dispose();
         }
     }
 }
