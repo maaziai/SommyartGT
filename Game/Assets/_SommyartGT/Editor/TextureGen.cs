@@ -109,5 +109,37 @@ namespace SommyartGT.EditorTools
             float lit = Noise(Mathf.Floor(u * 4f), Mathf.Floor(v * 8f), 0.9f);
             return lit > 0.62f ? new Color(0.95f, 0.85f, 0.6f) : new Color(0.12f, 0.17f, 0.22f) * (0.8f + 0.4f * cv);
         }
+
+        /// <summary>
+        /// One window bay of a rendered Lagos block, one floor high (4 m by 3.4 m when tiled):
+        /// light wall (tinted by the material), a dark window with a sky reflection, a sill,
+        /// a floor-slab line and a little rain staining. Neutral so one texture suits every paint.
+        /// </summary>
+        public static Color FacadeBay(float u, float v)
+        {
+            float wall = 0.86f + 0.08f * Grain(u, v, 40f) - 0.07f * Mathf.Clamp01(0.3f - v) * 3f;
+            if (v < 0.07f) return new Color(wall * 0.72f, wall * 0.72f, wall * 0.72f);           // slab edge
+            bool window = u > 0.2f && u < 0.8f && v > 0.3f && v < 0.86f;
+            if (window)
+            {
+                bool frame = u < 0.23f || u > 0.77f || v < 0.33f || v > 0.83f || Mathf.Abs(u - 0.5f) < 0.012f;
+                if (frame) return new Color(0.24f, 0.24f, 0.25f);
+                float sky = Mathf.Lerp(0.16f, 0.42f, (v - 0.33f) / 0.5f);                      // brighter at the top
+                return new Color(sky * 0.75f, sky * 0.85f, sky);
+            }
+            if (v > 0.25f && v < 0.3f && u > 0.17f && u < 0.83f) return new Color(wall * 1.05f, wall * 1.05f, wall * 1.03f);   // sill
+            float stain = (u > 0.25f && u < 0.75f && v < 0.3f) ? 0.06f * Noise(u, v, 30f) : 0f;
+            return new Color(wall - stain, wall - stain, wall - stain * 1.2f);
+        }
+
+        /// <summary>Curtain-wall glass for towers: tinted panels, slim mullions, a spandrel band per floor.</summary>
+        public static Color CurtainWall(float u, float v)
+        {
+            bool mullion = (u * 2f % 1f) < 0.04f;
+            if (mullion || v < 0.05f) return new Color(0.55f, 0.57f, 0.6f);
+            if (v < 0.2f) return new Color(0.2f, 0.24f, 0.28f);                                      // spandrel
+            float refl = Mathf.Lerp(0.45f, 0.85f, v) * (0.92f + 0.08f * Noise(Mathf.Floor(u * 2f), 0f, 1f));
+            return new Color(0.42f * refl, 0.55f * refl, 0.66f * refl);
+        }
     }
 }

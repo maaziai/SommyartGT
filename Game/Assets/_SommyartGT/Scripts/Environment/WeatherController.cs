@@ -26,9 +26,23 @@ namespace SommyartGT.Environment
         private float _roadSmoothnessDry = 0.18f, _shoulderSmoothnessDry = 0.1f;
         private ParticleSystem _rain;
 
+        private Quaternion _builtSun = Quaternion.Euler(42f, -60f, 0f);
+        private float _builtFogEnd = 1600f;
+        private Material _sky;
+        private float _skyExposure = 1f;
+
         private void Awake()
         {
             Current = this;
+            // The scene builder lines the sun up with the sky photo; daytime keeps that.
+            if (sun != null) _builtSun = sun.transform.rotation;
+            _builtFogEnd = RenderSettings.fogEndDistance;
+            if (RenderSettings.skybox != null && RenderSettings.skybox.HasProperty("_Exposure"))
+            {
+                _sky = new Material(RenderSettings.skybox);   // a copy, so the asset is never changed
+                _skyExposure = _sky.GetFloat("_Exposure");
+                RenderSettings.skybox = _sky;
+            }
             if (roadMaterial != null) _roadSmoothnessDry = roadMaterial.GetFloat("_Smoothness");
             if (shoulderMaterial != null) _shoulderSmoothnessDry = shoulderMaterial.GetFloat("_Smoothness");
         }
@@ -36,6 +50,7 @@ namespace SommyartGT.Environment
         private void OnDestroy()
         {
             if (Current == this) Current = null;
+            if (_sky != null) Destroy(_sky);
             // Shared materials: put them back as they were so the asset is not left wet.
             if (roadMaterial != null) roadMaterial.SetFloat("_Smoothness", _roadSmoothnessDry);
             if (shoulderMaterial != null) shoulderMaterial.SetFloat("_Smoothness", _shoulderSmoothnessDry);
@@ -52,7 +67,7 @@ namespace SommyartGT.Environment
             switch (t)
             {
                 case TimeOfDay.Day:
-                    SetSun(new Vector3(42f, -60f, 0f), wet ? 0.9f : 1.7f, new Color(1f, 0.93f, 0.8f));
+                    SetSun(_builtSun.eulerAngles, wet ? 0.9f : 1.7f, new Color(1f, 0.93f, 0.8f));
                     RenderSettings.ambientIntensity = wet ? 0.7f : 1f;
                     break;
                 case TimeOfDay.Sunset:
@@ -66,7 +81,14 @@ namespace SommyartGT.Environment
             }
             RenderSettings.fogColor = t == TimeOfDay.Night ? new Color(0.05f, 0.06f, 0.09f)
                 : wet ? new Color(0.55f, 0.58f, 0.6f) : new Color(0.78f, 0.78f, 0.74f);
-            RenderSettings.fogEndDistance = wet ? 700f : 1600f;
+            RenderSettings.fogEndDistance = wet ? 700f : _builtFogEnd;
+            if (_sky != null)
+            {
+                // Darken the photographed sky for sunset and night, and relight the scene from it.
+                float k = t == TimeOfDay.Night ? 0.06f : t == TimeOfDay.Sunset ? 0.65f : wet ? 0.6f : 1f;
+                _sky.SetFloat("_Exposure", _skyExposure * k);
+                DynamicGI.UpdateEnvironment();
+            }
             foreach (StreetLamp lamp in FindObjectsByType<StreetLamp>(FindObjectsSortMode.None)) lamp.SetOn(t != TimeOfDay.Day);
             foreach (VehicleController car in FindObjectsByType<VehicleController>(FindObjectsSortMode.None)) car.SetSurfaceGrip(GripMultiplier);
             SetRain(wet);

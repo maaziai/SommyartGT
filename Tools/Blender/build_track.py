@@ -427,12 +427,12 @@ def build_start_gantry(points, fr):
     bm = bmesh.new()
     for side in (1, -1):
         add_box(bm, p + l * side * hw + Vector((0, 0, 4.0)), (0.8, 0.8, 8.0), yaw=math.atan2(t.y, t.x), mat=0)
-    add_box(bm, p + Vector((0, 0, 7.6)), (2 * hw + 0.8, 1.0, 1.6), yaw=math.atan2(l.y, l.x) + math.pi / 2, mat=1)
+    add_box(bm, p + Vector((0, 0, 7.6)), (2 * hw + 0.8, 1.0, 1.6), yaw=math.atan2(l.y, l.x), mat=1)   # banner spans the road
     gantry = mesh_object("DECOR_StartGantry", bm, ["Metal", "Paint_Black"])
     # Lettering on both faces of the banner, and a chequered line across the road.
     for face, label in ((-1, "SOMMYARTGT"), (1, "START / FINISH")):
         text = text_mesh("DECOR_GantryText_" + ("Front" if face < 0 else "Back"), label, 1.0, "Paint_White")
-        text.rotation_euler = (math.pi / 2, 0, math.atan2(t.y, t.x) + (math.pi / 2 if face < 0 else -math.pi / 2))
+        text.rotation_euler = (math.pi / 2, 0, math.atan2(t.y, t.x) + (-math.pi / 2 if face < 0 else math.pi / 2))
         text.location = p + t * face * 0.52 + Vector((0, 0, 7.25))
     bm = bmesh.new()
     squares = 16

@@ -40,6 +40,13 @@ namespace SommyartGT.UI
             BuildMapTexture();
             int count = _race.Players.Count;
             foreach (RaceManager.PlayerView view in _race.Players) _huds.Add(BuildHud(view, count));
+            if (_race.track != null && !string.IsNullOrEmpty(_race.track.attribution))
+            {
+                // Licence credit for tracks built from map data (OpenStreetMap, ODbL), always on screen.
+                Text credit = UIKit.Label("MapCredit", _canvas.transform, _race.track.attribution, 18, TextAnchor.LowerCenter,
+                    new Color(1f, 1f, 1f, 0.6f));
+                credit.rectTransform.At(new Vector2(0.5f, 0f), new Vector2(0f, 6f), new Vector2(700f, 28f));
+            }
             _race.CountdownTick += OnCountdown;
             _race.RacerFinished += OnRacerFinished;
             foreach (RacerProgress r in _race.Racers) r.LapCompleted += OnLap;

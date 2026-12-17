@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using SommyartGT.Core;
 using SommyartGT.Environment;
@@ -28,6 +28,7 @@ namespace SommyartGT.UI
         private string _current;
         private VehicleCatalog _catalog;
         private Text _credits;
+        private int _trackIndex;   // circuit picked on the track screen (TrackCatalog order)
 
         // Car-select / garage state.
         private int _carIndex;
@@ -648,27 +649,44 @@ namespace SommyartGT.UI
                 art.rectTransform.Place(new Vector2(0.4f, 0.2f), new Vector2(0.97f, 0.85f));
                 art.color = new Color(1f, 1f, 1f, 0.95f);
             }
-            RectTransform list = SidePanel(s, "TRACK", "Track 01. More Nigerian roads are planned.");
-            Text name = UIKit.Label("Name", list, "LAGOS GRAND EXPRESSWAY", 34, TextAnchor.MiddleLeft, Brand.White, FontStyle.Bold);
+            RectTransform list = SidePanel(s, "TRACK", "Choose a circuit.");
+            Text name = UIKit.Label("Name", list, "", 34, TextAnchor.MiddleLeft, Brand.White, FontStyle.Bold);
             UIKit.Height(name, 48f);
-            Text info = UIKit.Label("Info", list, "3.15 km street circuit. Lagoon bridge, flyover, Lagos Island skyline.", 22, TextAnchor.UpperLeft, Brand.Dim);
-            UIKit.Height(info, 60f);
+            Text info = UIKit.Label("Info", list, "", 22, TextAnchor.UpperLeft, Brand.Dim);
+            UIKit.Height(info, 84f);
+            Text credit = UIKit.Label("Credit", list, "", 18, TextAnchor.MiddleLeft, Brand.Dim);
+            UIKit.Height(credit, 26f);
             Text best = UIKit.Label("Best", list, "", 24, TextAnchor.MiddleLeft, Brand.Gold);
             UIKit.Height(best, 36f);
+            Action showTrack = () =>
+            {
+                TrackCatalog.Entry e = TrackCatalog.All[_trackIndex];
+                name.text = e.name.ToUpper();
+                info.text = e.info;
+                credit.text = e.credit;
+                float b = SaveSystem.GetBestLap(e.id, RaceSession.Players[0].carId);
+                best.text = b > 0f ? $"Your best lap: {UIKit.FormatTime(b)}" : "No lap time set yet";
+            };
+            Action trackRow = UIKit.OptionRow(list, "Circuit", () => $"{_trackIndex + 1} of {TrackCatalog.All.Length}", d =>
+            {
+                _trackIndex = (_trackIndex + d + TrackCatalog.All.Length) % TrackCatalog.All.Length;
+                showTrack();
+            });
             UIKit.OptionRow(list, "Weather", () => RaceSession.Weather.ToString(),
                 _ => RaceSession.Weather = RaceSession.Weather == Weather.Dry ? Weather.Wet : Weather.Dry);
             UIKit.OptionRow(list, "Time of day", () => RaceSession.TimeOfDay.ToString(),
                 d => RaceSession.TimeOfDay = (TimeOfDay)(((int)RaceSession.TimeOfDay + d + 3) % 3));
             MenuButton(list, "CONTINUE", () =>
             {
-                RaceSession.TrackScene = "Track_LagosGrandExpressway";
+                RaceSession.TrackScene = TrackCatalog.All[_trackIndex].scene;
                 ShowScreen("Prep");
             }, 76f);
             MenuButton(list, "BACK", Back, 76f);
             s.gameObject.AddComponent<OnEnableHook>().action = () =>
             {
-                float b = SaveSystem.GetBestLap("LagosGrandExpressway", RaceSession.Players[0].carId);
-                best.text = b > 0f ? $"Your best lap: {UIKit.FormatTime(b)}" : "No lap time set yet";
+                _trackIndex = TrackCatalog.IndexOfScene(RaceSession.TrackScene);
+                trackRow();
+                showTrack();
             };
         }
 

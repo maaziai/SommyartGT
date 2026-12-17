@@ -1,0 +1,281 @@
+"""Builds a circuit on real Lagos streets from an OpenStreetMap layout (Tools/OSM/osm_route.py).
+
+Map data (c) OpenStreetMap contributors, ODbL 1.0. Road surfaces, barriers, bridges and props reuse
+the Lagos Grand Expressway builder (build_track.py); buildings are the real OSM footprints,
+extruded to their mapped height (or a 2 to 5 floor estimate where OSM has none).
+
+Run headless:
+    blender -b --factory-startup --python Tools/Blender/build_osm_track.py -- <layout.json> <out folder> [--render <png>]
+
+Outputs <out>/<id>.glb and <out>/<id>.json in the same format as the Expressway, so TrackBuilder
+can assemble the Unity scene the same way.
+"""
+
+import json
+import math
+import os
+import random
+import sys
+
+import bmesh
+import bpy
+from mathutils import Vector
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import build_track as bt  # noqa: E402
+
+TRACK_ID = "VictoriaIslandIkoyi"
+DISPLAY_NAME = "Victoria Island - Ikoyi"
+CELL = 450.0               # building chunk size for culling
+WATER_Z = 0.15             # lagoon surface, just above the ground plane
+WATER = []
+
+
+def inside(x, y, poly):
+    hit = False
+    for (ax, ay), (bx, by) in zip(poly, poly[1:] + poly[:1]):
+        if (ay > y) != (by > y) and x < ax + (y - ay) * (bx - ax) / (by - ay):
+            hit = not hit
+    return hit
+
+
+def in_water(p):
+    return sum(inside(p.x, p.y, w) for w in WATER) % 2 == 1
+
+
+def rotate_to_start(points):
+    """Starts the lap on the flattest, straightest stretch on land, so the grid is level."""
+    n = len(points)
+    best, best_i = None, 0
+    for i in range(0, n, 2):
+        window = [points[(i + k) % n] for k in range(-45, 46, 3)]
+        if max(abs(p.z) for p in window) > 0.01:
+            continue
+        a, m, b = points[(i - 40) % n], points[i], points[(i + 40) % n]
+        bend = (a - m).normalized().dot((b - m).normalized())   # -1 is perfectly straight
+        if best is None or bend < best:
+            best, best_i = bend, i
+    return points[best_i:] + points[:best_i]
+
+
+def build_ground(points):
+    xs = [p.x for p in points]
+    ys = [p.y for p in points]
+    x0, x1, y0, y1 = min(xs) - 900, max(xs) + 900, min(ys) - 900, max(ys) + 900
+    bm = bmesh.new()
+    uv = bm.loops.layers.uv.verify()
+    step = 300.0                       # physics wants triangles under 500 m
+    x = x0
+    while x < x1:
+        y = y0
+        while y < y1:
+            vs = [bm.verts.new((x, y, -0.06)), bm.verts.new((x + step, y, -0.06)),
+                  bm.verts.new((x + step, y + step, -0.06)), bm.verts.new((x, y + step, -0.06))]
+            f = bm.faces.new(vs)
+            for loop in f.loops:
+                loop[uv].uv = (loop.vert.co.x / 20.0, loop.vert.co.y / 20.0)
+            y += step
+        x += step
+    ground = bt.mesh_object("GROUND_Main", bm, ["Ground_Urban"])
+
+    objs = [ground]
+    for k, ring in enumerate(WATER):
+        bm = bmesh.new()
+        verts = [bm.verts.new((x, y, WATER_Z)) for x, y in ring]
+        edges = [bm.edges.new((verts[i], verts[(i + 1) % len(verts)])) for i in range(len(verts))
+                 if verts[i].co != verts[(i + 1) % len(verts)].co]
+        bmesh.ops.triangle_fill(bm, use_beauty=True, use_dissolve=False, edges=edges)
+        for f in bm.faces:
+            if f.normal.z < 0:
+                f.normal_flip()
+        if bm.faces:
+            objs.append(bt.mesh_object(f"WATER_{k:02d}", bm, ["Water"]))
+        else:
+            bm.free()
+    return objs
+
+
+def build_buildings(layout, points):
+    """Real footprints from OpenStreetMap, extruded, chunked into cells for culling."""
+    cells = {}
+    rng = random.Random(2026)
+    for b in layout["buildings"]:
+        poly = b["poly"]
+        if len(poly) < 3:
+            continue
+        cx = sum(p[0] for p in poly) / len(poly)
+        cy = sum(p[1] for p in poly) / len(poly)
+        key = (int(math.floor(cx / CELL)), int(math.floor(cy / CELL)))
+        cells.setdefault(key, []).append(b)
+
+    objects = []
+    for (i, j), group in sorted(cells.items()):
+        bm = bmesh.new()
+        uv = bm.loops.layers.uv.verify()
+        for b in group:
+            h = max(3.5, min(b["h"], 180.0))
+            rng.seed(b["id"])
+            wall = 4 if h > 30 else rng.randrange(4)     # facade style: tall ones are glass towers
+            ring = b["poly"]
+            # Counter-clockwise rings so wall normals face outwards.
+            area = sum(ax * by - bx * ay for (ax, ay), (bx, by) in zip(ring, ring[1:] + ring[:1]))
+            if area < 0:
+                ring = ring[::-1]
+            bottom = [bm.verts.new((x, y, -0.3)) for x, y in ring]
+            top = [bm.verts.new((x, y, h)) for x, y in ring]
+            run = 0.0
+            for k in range(len(ring)):
+                a, c = k, (k + 1) % len(ring)
+                seg = math.dist(ring[a], ring[c])
+                if seg < 0.05:
+                    continue
+                f = bm.faces.new((bottom[a], bottom[c], top[c], top[a]))
+                f.material_index = wall
+                # One texture tile = one window bay (4 m) by one floor (3.4 m).
+                for loop, (u, v) in zip(f.loops, ((run, -0.3), (run + seg, -0.3), (run + seg, h), (run, h))):
+                    loop[uv].uv = (u / 4.0, v / 3.4)
+                run += seg
+            try:
+                roof = bm.faces.new(top)
+                roof.material_index = 5
+                for loop in roof.loops:
+                    loop[uv].uv = (loop.vert.co.x / 6.0, loop.vert.co.y / 6.0)
+            except ValueError:
+                pass
+        bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=0.01)
+        objects.append(bt.mesh_object(f"BLD_{i:+03d}_{j:+03d}", bm,
+                                      ["Facade_Sand", "Facade_White", "Facade_Terracotta", "Facade_Cream",
+                                       "Facade_Glass", "Roof"]))
+    print(f"building cells: {len(objects)}")
+    return objects
+
+
+def prop_placements(points, fr):
+    out = []
+    n = len(points)
+    hw = bt.ROAD_WIDTH / 2 + bt.SHOULDER + 1.6
+    rng = random.Random(11)
+
+    def place(kind, pos, yaw_deg):
+        out.append({"type": kind, "position": bt.to_unity(pos), "yaw": round(yaw_deg, 2)})
+
+    for i in range(0, n, 14):
+        p, (t, l) = points[i], fr[i]
+        side = 1 if (i // 14) % 2 == 0 else -1
+        place("StreetLight", p + l * side * hw, bt.unity_yaw(l * side * -1))
+    for i in range(5, n, 11):
+        p, (t, l) = points[i], fr[i]
+        if p.z > 0.3:
+            continue
+        side = 1 if rng.random() > 0.5 else -1
+        spot = p + l * side * (hw + rng.uniform(3, 7))
+        if in_water(spot):
+            continue
+        place("PalmTree", spot, rng.uniform(0, 360))
+    for i in range(90, n, 260):
+        p, (t, l) = points[i], fr[i]
+        if p.z > 0.3:
+            continue
+        side = -1 if (i // 260) % 2 else 1
+        place("Billboard", p + l * side * (hw + 9), bt.unity_yaw(-t))
+    for i in range(400, n, 900):
+        place("SignGantry", points[i], bt.unity_yaw(-fr[i][0]))
+    return out
+
+
+def render_preview(path, points):
+    scene = bpy.context.scene
+    cam_data = bpy.data.cameras.new("Cam")
+    cam_data.lens = 22
+    cam_data.clip_end = 20000
+    cam = bpy.data.objects.new("Cam", cam_data)
+    scene.collection.objects.link(cam)
+    # Low aerial view along the Lekki-Ikoyi Link Bridge.
+    bridge = max(range(len(points)), key=lambda i: points[i].z)
+    target = points[bridge]
+    cam.location = target + Vector((-260, -320, 140))
+    cam.rotation_euler = (target - cam.location).to_track_quat("-Z", "Y").to_euler()
+    scene.camera = cam
+    sun = bpy.data.objects.new("Sun", bpy.data.lights.new("Sun", "SUN"))
+    sun.data.energy = 4
+    sun.rotation_euler = (math.radians(55), 0, math.radians(-40))
+    scene.collection.objects.link(sun)
+    world = bpy.data.worlds.new("W")
+    world.use_nodes = True
+    world.node_tree.nodes["Background"].inputs["Color"].default_value = (0.62, 0.66, 0.74, 1)
+    scene.world = world
+    scene.render.engine = "BLENDER_WORKBENCH"
+    scene.display.shading.color_type = "MATERIAL"
+    scene.display.shading.light = "STUDIO"
+    scene.render.resolution_x, scene.render.resolution_y = 1600, 900
+    scene.render.filepath = path
+    bpy.ops.render.render(write_still=True)
+    bpy.data.objects.remove(cam)
+    bpy.data.objects.remove(sun)
+
+
+def main():
+    args = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
+    render = None
+    if "--render" in args:
+        i = args.index("--render")
+        render = os.path.abspath(args[i + 1])
+        args = args[:i] + args[i + 2:]
+    with open(args[0], encoding="utf-8") as fh:
+        layout = json.load(fh)
+    out = os.path.abspath(args[1])
+    os.makedirs(out, exist_ok=True)
+
+    WATER.extend([[tuple(p) for p in w] for w in layout["water"]])
+    bt.in_lagoon = in_water            # bridge piers stand on the lagoon bed
+
+    bpy.ops.object.select_all(action="SELECT")
+    bpy.ops.object.delete()
+    bt.make_materials()
+    bt.material("Facade_Sand", (0.78, 0.70, 0.56), 0.8)
+    bt.material("Facade_White", (0.88, 0.87, 0.84), 0.7)
+    bt.material("Facade_Terracotta", (0.66, 0.42, 0.30), 0.8)
+    bt.material("Facade_Cream", (0.86, 0.80, 0.64), 0.8)
+    bt.material("Facade_Glass", (0.28, 0.40, 0.48), 0.2, 0.5)
+    bt.material("Roof", (0.42, 0.40, 0.38), 0.9)
+    bt.material("Ground_Urban", (0.52, 0.49, 0.43), 1.0)
+
+    # Drive the lap anticlockwise (Ikoyi > Falomo > Victoria Island > Lekki > Link Bridge), the same
+    # sense as the Expressway, so signs, gantries and billboards face the oncoming cars.
+    points = rotate_to_start([Vector(p) for p in reversed(layout["centre"])])
+    fr = bt.frames(points)
+    length = len(points) * bt.SAMPLE_STEP
+
+    objs = bt.build_road(points, fr)
+    objs.append(bt.build_kerbs(points, fr))
+    objs.append(bt.build_bridge(points, fr))
+    objs.extend(build_ground(points))
+    objs.extend(build_buildings(layout, points))
+    objs.append(bt.build_start_gantry(points, fr))
+    objs.extend(o for o in bpy.context.scene.objects if o.name.startswith("DECOR_") and o not in objs)
+
+    if render:
+        render_preview(render, points)
+    bt.export_glb(os.path.join(out, TRACK_ID + ".glb"), objs)
+
+    data = {
+        "name": DISPLAY_NAME,
+        "id": TRACK_ID,
+        "attribution": layout["attribution"],
+        "lengthMetres": round(length, 1),
+        "roadWidth": bt.ROAD_WIDTH,
+        "drivableHalfWidth": bt.ROAD_WIDTH / 2 + bt.SHOULDER,
+        "sampleStep": bt.SAMPLE_STEP,
+        "closed": True,
+        "centre": [c for p in points for c in bt.to_unity(p)],
+        "grid": bt.grid_slots(points, fr),
+        "props": prop_placements(points, fr),
+    }
+    with open(os.path.join(out, TRACK_ID + ".json"), "w") as fh:
+        json.dump(data, fh, separators=(",", ":"))
+    print(f"BUILD_OSM_TRACK_OK samples={len(points)} length={length:.0f}m buildings={len(layout['buildings'])} "
+          f"props={len(data['props'])}")
+
+
+if __name__ == "__main__":
+    main()

@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.IO;
 using SommyartGT.Audio;
@@ -27,6 +27,10 @@ namespace SommyartGT.EditorTools
         public const string JsonPath = ArtDir + "/LagosGrandExpressway.json";
         public const string PropsGlbPath = ArtDir + "/Props.glb";
         public const string ScenePath = ProjectSetup.ScenesDir + "/Track_LagosGrandExpressway.unity";
+        public const string ViArtDir = ProjectSetup.Root + "/Art/Environments/VictoriaIsland";
+        public const string ViGlbPath = ViArtDir + "/VictoriaIslandIkoyi.glb";
+        public const string ViJsonPath = ViArtDir + "/VictoriaIslandIkoyi.json";
+        public const string ViScenePath = ProjectSetup.ScenesDir + "/Track_VictoriaIslandIkoyi.unity";
         public const string PropPrefabDir = ProjectSetup.Root + "/Prefabs/Environment";
         public const string MatDir = ProjectSetup.Root + "/Materials/Environment";
         public const string TexDir = ProjectSetup.Root + "/Art/Textures/Environment";
@@ -39,7 +43,7 @@ namespace SommyartGT.EditorTools
         private class TrackJson
         {
             public string name; public string id; public float lengthMetres; public float roadWidth;
-            public float drivableHalfWidth; public float[] centre; public GridData[] grid; public PropData[] props;
+            public float drivableHalfWidth; public string attribution; public float[] centre; public GridData[] grid; public PropData[] props;
         }
 
         public const string EffectsMaterialPath = "Assets/_SommyartGT/Resources/Effects/M_ParticleUnlit.mat";
@@ -60,12 +64,18 @@ namespace SommyartGT.EditorTools
             AssetDatabase.CreateAsset(mat, EffectsMaterialPath);
         }
         [MenuItem("SommyartGT/Scenes/Rebuild Lagos Grand Expressway")]
-        public static string Build()
+        public static string Build() => BuildTrack(GlbPath, JsonPath, ScenePath, 1500f);
+
+        /// <summary>The real-roads circuit made from OpenStreetMap data (Tools/OSM, build_osm_track.py).</summary>
+        [MenuItem("SommyartGT/Scenes/Rebuild Victoria Island - Ikoyi")]
+        public static string BuildVictoriaIsland() => BuildTrack(ViGlbPath, ViJsonPath, ViScenePath, 1900f);
+
+        private static string BuildTrack(string glbPath, string jsonPath, string scenePath, float fogEnd)
         {
             EnsureEffectsMaterial();
-            var glb = AssetDatabase.LoadAssetAtPath<GameObject>(GlbPath);
-            var json = AssetDatabase.LoadAssetAtPath<TextAsset>(JsonPath);
-            if (glb == null || json == null) return $"Track: missing {GlbPath} or {JsonPath}";
+            var glb = AssetDatabase.LoadAssetAtPath<GameObject>(glbPath);
+            var json = AssetDatabase.LoadAssetAtPath<TextAsset>(jsonPath);
+            if (glb == null || json == null) return $"Track: missing {glbPath} or {jsonPath}";
             TrackJson data = JsonUtility.FromJson<TrackJson>(json.text);
 
             Dictionary<string, Material> mats = EnsureMaterials();
@@ -74,15 +84,26 @@ namespace SommyartGT.EditorTools
             Scene scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
             VisualStyle.ApplyPostProcess();
             Light sun = SceneKit.AddSunSkyAndVolume(VisualStyle.SunEuler, VisualStyle.SunIntensity, VisualStyle.SunColour);
-            RenderSettings.skybox = VisualStyle.Sky();
+            if (RealTextures.Available)
+            {
+                // Real photographed sky; turn the sun to where the sun is in the photo.
+                RenderSettings.skybox = RealTextures.Sky(out Vector3 toSun);
+                toSun.y = Mathf.Clamp(toSun.y, 0.28f, 0.6f);    // keep long golden shadows, never noon-flat
+                sun.transform.rotation = Quaternion.LookRotation(-toSun.normalized);
+            }
+            else
+            {
+                RenderSettings.skybox = VisualStyle.Sky();
+            }
             RenderSettings.ambientIntensity = 1.1f;
+            DynamicGI.UpdateEnvironment();   // ambient light and reflections come from the new sky
             RenderSettings.fogStartDistance = 260f;
-            RenderSettings.fogEndDistance = 1500f;
+            RenderSettings.fogEndDistance = fogEnd;
             RenderSettings.fogColor = VisualStyle.FogColour;   // warm evening harmattan haze
 
             // Track geometry.
             var track = (GameObject)PrefabUtility.InstantiatePrefab(glb);
-            track.name = "LagosGrandExpressway";
+            track.name = data.id;
             int colliders = 0;
             foreach (MeshRenderer r in track.GetComponentsInChildren<MeshRenderer>(true))
             {
@@ -137,6 +158,7 @@ namespace SommyartGT.EditorTools
             var layout = layoutGo.AddComponent<TrackLayout>();
             layout.trackId = data.id;
             layout.displayName = data.name;
+            layout.attribution = data.attribution ?? "";
             layout.roadWidth = data.roadWidth;
             layout.drivableHalfWidth = data.drivableHalfWidth;
             layout.centre = new Vector3[data.centre.Length / 3];
@@ -167,14 +189,14 @@ namespace SommyartGT.EditorTools
             }
 
             Camera cam = SceneKit.AddMainCamera(layout.grid.Length > 0 ? layout.grid[0].position + new Vector3(0f, 3f, 0f) : Vector3.up * 3f);
-            cam.farClipPlane = 1800f;
+            cam.farClipPlane = fogEnd + 300f;
 
             AddRaceSystems(layout, cam);
 
-            bool saved = EditorSceneManager.SaveScene(scene, ScenePath);
-            DriveTestSceneBuilder.AddToBuildSettings(ScenePath);
+            bool saved = EditorSceneManager.SaveScene(scene, scenePath);
+            DriveTestSceneBuilder.AddToBuildSettings(scenePath);
             return saved
-                ? $"Track: {ScenePath} saved; {layout.centre.Length} samples, {layout.Length:0} m lap, {colliders} colliders, {placed} props"
+                ? $"Track: {scenePath} saved; {layout.centre.Length} samples, {layout.Length:0} m lap, {colliders} colliders, {placed} props"
                 : "Track: FAILED to save scene";
         }
 
@@ -215,8 +237,10 @@ namespace SommyartGT.EditorTools
             Texture2D concrete = TextureGen.Ensure(TexDir + "/T_Concrete_BaseColor.png", 256, 256, TextureGen.Concrete);
             Texture2D grass = TextureGen.Ensure(TexDir + "/T_Ground_BaseColor.png", 256, 256, TextureGen.Ground);
             Texture2D windows = TextureGen.Ensure(TexDir + "/T_Windows_BaseColor.png", 256, 256, TextureGen.Windows);
+            Texture2D facade = TextureGen.Ensure(TexDir + "/T_Facade_Bay_BaseColor.png", 128, 128, TextureGen.FacadeBay);
+            Texture2D curtain = TextureGen.Ensure(TexDir + "/T_Facade_Glass_BaseColor.png", 128, 128, TextureGen.CurtainWall);
 
-            return new Dictionary<string, Material>
+            var mats = new Dictionary<string, Material>
             {
                 ["Road"] = MaterialLibrary.Lit(MatDir + "/M_Road_Lagos.mat", Color.white, 0f, 0.32f, baseMap: road, normalMap: asphaltN),
                 ["Shoulder"] = MaterialLibrary.Lit(MatDir + "/M_Shoulder.mat", new Color(0.78f, 0.78f, 0.76f), 0f, 0.1f, baseMap: concrete, tiling: new Vector2(1f, 4f)),
@@ -245,7 +269,28 @@ namespace SommyartGT.EditorTools
                 ["BillboardPanel"] = MaterialLibrary.Lit(MatDir + "/M_Billboard_Default.mat", Color.white, 0f, 0.3f),
                 ["Glass"] = MaterialLibrary.Lit(MatDir + "/M_VehicleGlass_Dark.mat", new Color(0.05f, 0.07f, 0.08f), 0.2f, 0.95f),
                 ["Tyre"] = MaterialLibrary.Lit(MatDir + "/M_Tyre_Prop.mat", new Color(0.03f, 0.03f, 0.03f), 0f, 0.1f),
+                // Facades for the real OpenStreetMap buildings: one texture tile is one window bay by one floor.
+                ["Facade_Sand"] = MaterialLibrary.Lit(MatDir + "/M_Facade_Sand.mat", new Color(0.86f, 0.77f, 0.62f), 0f, 0.2f, baseMap: facade),
+                ["Facade_White"] = MaterialLibrary.Lit(MatDir + "/M_Facade_White.mat", new Color(0.95f, 0.94f, 0.91f), 0f, 0.25f, baseMap: facade),
+                ["Facade_Terracotta"] = MaterialLibrary.Lit(MatDir + "/M_Facade_Terracotta.mat", new Color(0.78f, 0.5f, 0.36f), 0f, 0.2f, baseMap: facade),
+                ["Facade_Cream"] = MaterialLibrary.Lit(MatDir + "/M_Facade_Cream.mat", new Color(0.93f, 0.87f, 0.7f), 0f, 0.2f, baseMap: facade),
+                ["Facade_Glass"] = MaterialLibrary.Lit(MatDir + "/M_Facade_Glass.mat", new Color(0.62f, 0.75f, 0.82f), 0.7f, 0.9f, baseMap: curtain,
+                    emission: new Color(0.12f, 0.1f, 0.06f)),
+                ["Ground_Urban"] = MaterialLibrary.Lit(MatDir + "/M_Ground_Urban.mat", new Color(0.66f, 0.62f, 0.55f), 0f, 0.08f, baseMap: concrete),
+                ["Roof"] = MaterialLibrary.Lit(MatDir + "/M_Roof_Concrete.mat", new Color(0.6f, 0.58f, 0.55f), 0f, 0.1f, baseMap: concrete),
             };
+            if (RealTextures.Available)
+            {
+                // Photo-scanned CC0 surfaces from Poly Haven on top of the lane markings and props.
+                RealTextures.DressRoad(mats["Road"]);
+                RealTextures.Dress(mats["Shoulder"], "concrete_floor_02", new Vector2(1f, 6f), new Color(0.86f, 0.85f, 0.82f));
+                RealTextures.Dress(mats["Barrier"], "concrete_floor_02", new Vector2(2f, 1f), new Color(0.95f, 0.95f, 0.93f));
+                RealTextures.Dress(mats["Concrete"], "concrete_floor_02", new Vector2(4f, 4f), new Color(0.88f, 0.88f, 0.86f));
+                RealTextures.Dress(mats["Sand"], "coast_sand_01", new Vector2(40f, 40f), Color.white);
+                // Open ground in the city: dusty laterite and sand, not lawn.
+                RealTextures.Dress(mats["Ground_Urban"], "coast_sand_01", new Vector2(1f, 1f), new Color(0.78f, 0.66f, 0.54f));
+            }
+            return mats;
         }
 
         private static Dictionary<string, GameObject> EnsurePropPrefabs(Dictionary<string, Material> mats)

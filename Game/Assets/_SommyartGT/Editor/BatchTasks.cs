@@ -29,6 +29,7 @@ namespace SommyartGT.EditorTools
             AssetDatabase.Refresh();
             VehicleFactory.RefreshMaterials();   // clear-coat paint and light glow follow the visual style
             Report(TrackBuilder.Build());
+            Report(TrackBuilder.BuildVictoriaIsland());
         });
 
         public static void BuildFrontend() => Run("BuildFrontend", () =>
@@ -44,6 +45,7 @@ namespace SommyartGT.EditorTools
             Debug.Log(VehicleFactory.BuildAll());
             Debug.Log(DriveTestSceneBuilder.Build());
             Report(TrackBuilder.Build());
+            Report(TrackBuilder.BuildVictoriaIsland());
             Report(FrontendBuilder.Build());
         });
 
@@ -51,6 +53,7 @@ namespace SommyartGT.EditorTools
         {
             AssetDatabase.Refresh();
             Report(TrackBuilder.Build());
+            Report(TrackBuilder.BuildVictoriaIsland());
             Report(MobileSetup.BuildApk());
         });
 

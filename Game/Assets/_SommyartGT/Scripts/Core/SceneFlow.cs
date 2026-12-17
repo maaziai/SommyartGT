@@ -44,11 +44,14 @@ namespace SommyartGT.Core
 
     public static class TrackNames
     {
-        public static string Display(string scene) => scene switch
+        public static string Display(string scene)
         {
-            "Track_LagosGrandExpressway" => "Lagos Grand Expressway",
-            _ => scene,
-        };
+            foreach (TrackCatalog.Entry e in TrackCatalog.All)
+            {
+                if (e.scene == scene) return e.name;
+            }
+            return scene;
+        }
     }
 
     /// <summary>A plain full-screen "Loading..." card that survives the scene change, then removes itself.</summary>
