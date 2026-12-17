@@ -190,6 +190,41 @@ def build_buildings(layout, points):
     print(f"building cells: {len(objects)}, water tanks: {tanks}")
     return objects
 
+PAVE_IN = bt.ROAD_WIDTH / 2 + bt.SHOULDER + 0.7    # just behind the jersey barrier
+PAVE_OUT = PAVE_IN + 4.5
+
+
+def build_pavements(points, fr):
+    """Interlocking-paver walkways behind the barriers wherever the road is at ground level."""
+    n = len(points)
+    objects = []
+    for c0 in range(0, n, bt.CHUNK):
+        bm = bmesh.new()
+        uv = bm.loops.layers.uv.verify()
+        for k in range(c0, min(c0 + bt.CHUNK, n)):
+            i, j = k, (k + 1) % n
+            if points[i].z > 0.3 or points[j].z > 0.3:
+                continue                                    # bridges have no pavement
+            for side in (1, -1):
+                ring = []
+                for m, w in ((i, PAVE_IN), (j, PAVE_IN), (j, PAVE_OUT), (i, PAVE_OUT)):
+                    p, (t, l) = points[m], fr[m]
+                    q = p + l * side * w
+                    ring.append(Vector((q.x, q.y, 0.12)))
+                if in_water(ring[2]) or in_water(ring[3]):
+                    continue
+                if side < 0:
+                    ring.reverse()                          # keep the face pointing up
+                f = bm.faces.new([bm.verts.new(v) for v in ring])
+                for loop in f.loops:
+                    loop[uv].uv = (loop.vert.co.x / 2.0, loop.vert.co.y / 2.0)   # one paver tile per 2 m
+        if bm.faces:
+            objects.append(bt.mesh_object(f"SIDEWALK_{c0 // bt.CHUNK:03d}", bm, ["Paving"]))
+        else:
+            bm.free()
+    return objects
+
+
 def prop_placements(points, fr):
     out = []
     n = len(points)
@@ -203,15 +238,21 @@ def prop_placements(points, fr):
         p, (t, l) = points[i], fr[i]
         side = 1 if (i // 14) % 2 == 0 else -1
         place("StreetLight", p + l * side * hw, bt.unity_yaw(l * side * -1))
-    for i in range(5, n, 11):
+    for i in range(4, n, 8):
         p, (t, l) = points[i], fr[i]
         if p.z > 0.3:
             continue
-        side = 1 if rng.random() > 0.5 else -1
-        spot = p + l * side * (hw + rng.uniform(3, 7))
-        if in_water(spot):
-            continue
-        place("PalmTree", spot, rng.uniform(0, 360))
+        for side in (1, -1):
+            spot = p + l * side * (PAVE_OUT + rng.uniform(1.5, 4.0))
+            spot.z = 0.0
+            if in_water(spot):
+                continue
+            kind = "ShadeTree" if ((i // 8) + (side > 0)) % 3 else "PalmTree"
+            place(kind, spot, rng.uniform(0, 360))
+            bush = p + t * 12.0 + l * side * (PAVE_OUT + rng.uniform(0.8, 2.5))
+            bush.z = 0.0
+            if not in_water(bush) and rng.random() < 0.7:
+                place("Bush", bush, rng.uniform(0, 360))
     for i in range(90, n, 260):
         p, (t, l) = points[i], fr[i]
         if p.z > 0.3:
@@ -279,6 +320,7 @@ def main():
     bt.material("Facade_Glass", (0.28, 0.40, 0.48), 0.2, 0.5)
     bt.material("Roof", (0.42, 0.40, 0.38), 0.9)
     bt.material("Shopfront", (0.30, 0.30, 0.30), 0.4)
+    bt.material("Paving", (0.62, 0.58, 0.52), 0.9)
     bt.material("WaterTank", (0.06, 0.06, 0.07), 0.5)
     bt.material("Balcony_White", (0.90, 0.89, 0.86), 0.7)
     bt.material("Balcony_Sand", (0.80, 0.72, 0.58), 0.8)
@@ -294,6 +336,7 @@ def main():
     objs.append(bt.build_kerbs(points, fr))
     objs.append(bt.build_bridge(points, fr))
     objs.extend(build_ground(points))
+    objs.extend(build_pavements(points, fr))
     objs.extend(build_buildings(layout, points))
     objs.append(bt.build_start_gantry(points, fr))
     objs.extend(o for o in bpy.context.scene.objects if o.name.startswith("DECOR_") and o not in objs)

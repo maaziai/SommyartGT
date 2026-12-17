@@ -185,10 +185,12 @@ def add_box(bm, center, size, yaw=0.0, mat=0):
     return res["verts"]
 
 
-def add_cylinder(bm, center, radius, depth, segments=10, mat=0, axis="Z", radius2=None):
+def add_cylinder(bm, center, radius, depth, segments=10, mat=0, axis="Z", radius2=None, direction=None):
     res = bmesh.ops.create_cone(bm, cap_ends=True, segments=segments, radius1=radius,
                                 radius2=radius if radius2 is None else radius2, depth=depth)
     rot = {"Z": Matrix.Identity(4), "X": Matrix.Rotation(math.pi / 2, 4, "Y"), "Y": Matrix.Rotation(math.pi / 2, 4, "X")}[axis]
+    if direction is not None:   # any axis: turn +Z onto the given direction
+        rot = Vector((0, 0, 1)).rotation_difference(Vector(direction)).to_matrix().to_4x4()
     bmesh.ops.transform(bm, matrix=Matrix.Translation(Vector(center)) @ rot, verts=res["verts"])
     for f in {f for v in res["verts"] for f in v.link_faces}:
         f.material_index = mat
@@ -501,6 +503,38 @@ def build_props():
         f2 = bm.faces.new(list(reversed([bm.verts.new(v.co) for v in verts])))
         f2.material_index = 1
     props.append(prop_object("PalmTree", bm, ["Bark", "Leaves"]))
+
+    # Shade tree (almond / neem, as along Lagos avenues): forked trunk and a lumpy canopy of blobs.
+    bm = bmesh.new()
+    rng = random.Random(7)
+    add_cylinder(bm, (0, 0, 1.6), 0.26, 3.2, 8, mat=0, radius2=0.2)
+    for ang, tilt in ((0.4, 0.5), (2.5, 0.6), (4.4, 0.45)):
+        d = Vector((math.cos(ang), math.sin(ang), 0))
+        base = Vector((0, 0, 3.0))
+        tip = base + d * 1.6 * tilt + Vector((0, 0, 1.7))
+        add_cylinder(bm, tuple((base + tip) / 2), 0.13, (tip - base).length, 6, mat=0, radius2=0.08,
+                     direction=(tip - base).normalized())
+    for cx, cy, cz, r in ((0, 0, 6.2, 2.9), (1.6, 0.6, 5.4, 2.2), (-1.5, 0.9, 5.6, 2.1), (0.3, -1.7, 5.3, 2.2),
+                          (-0.6, -0.4, 7.4, 1.9), (1.0, -0.8, 6.9, 1.7)):
+        res = bmesh.ops.create_icosphere(bm, subdivisions=2, radius=r,
+                                         matrix=Matrix.Translation((cx, cy, cz)) @ Matrix.Scale(1.0, 4))
+        for v in res["verts"]:
+            v.co.z -= (v.co.z - cz) * 0.25                     # slightly flattened
+            v.co += Vector((rng.uniform(-0.25, 0.25), rng.uniform(-0.25, 0.25), rng.uniform(-0.2, 0.2)))
+        for f in {f for v in res["verts"] for f in v.link_faces}:
+            f.material_index = 1
+            f.smooth = True                                     # soft foliage, not faceted gems
+    props.append(prop_object("ShadeTree", bm, ["Bark", "Leaves"]))
+
+    # Low shrub for verges and medians.
+    bm = bmesh.new()
+    for cx, cy, r in ((0, 0, 0.8), (0.7, 0.3, 0.6), (-0.6, 0.2, 0.65), (0.1, -0.6, 0.55)):
+        res = bmesh.ops.create_icosphere(bm, subdivisions=1, radius=r, matrix=Matrix.Translation((cx, cy, r * 0.7)))
+        for v in res["verts"]:
+            v.co += Vector((rng.uniform(-0.1, 0.1), rng.uniform(-0.1, 0.1), rng.uniform(-0.08, 0.08)))
+        for f in {f for v in res["verts"] for f in v.link_faces}:
+            f.smooth = True
+    props.append(prop_object("Bush", bm, ["Leaves"]))
 
     # Billboard: two legs and a 12 x 5 m panel facing -Y (Unity: +Z).
     bm = bmesh.new()

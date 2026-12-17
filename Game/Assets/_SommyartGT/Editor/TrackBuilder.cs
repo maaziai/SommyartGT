@@ -141,7 +141,7 @@ namespace SommyartGT.EditorTools
                     r.shadowCastingMode = ShadowCastingMode.On;
                 }
                 if (n.StartsWith("ROAD_") || n.StartsWith("SHOULDER_") || n.StartsWith("GROUND_") || n.StartsWith("WATER_")
-                    || n.StartsWith("KERB_") || n.StartsWith("DECOR_Start"))
+                    || n.StartsWith("KERB_") || n.StartsWith("SIDEWALK_") || n.StartsWith("DECOR_Start"))
                 {
                     r.shadowCastingMode = ShadowCastingMode.Off;
                 }
@@ -273,6 +273,7 @@ namespace SommyartGT.EditorTools
             Texture2D curtain = TextureGen.Ensure(TexDir + "/T_Facade_Glass_BaseColor.png", 128, 128, TextureGen.CurtainWall);
             Texture2D shopfront = TextureGen.Ensure(TexDir + "/T_Shopfront_BaseColor.png", 128, 128, TextureGen.Shopfront);
             Texture2D balcony = TextureGen.Ensure(TexDir + "/T_Facade_Balcony_BaseColor.png", 128, 128, TextureGen.FacadeBalcony);
+            Texture2D paving = TextureGen.Ensure(TexDir + "/T_Paving_BaseColor.png", 256, 256, TextureGen.Paving);
             Texture2D waves = TextureGen.Ensure(TexDir + "/T_Water_Waves_Normal.png", 256, 256, TextureGen.WaterNormal, normalMap: true);
 
             var mats = new Dictionary<string, Material>
@@ -300,11 +301,12 @@ namespace SommyartGT.EditorTools
                 ["Gold"] = MaterialLibrary.Lit(MatDir + "/M_Gold.mat", new Color(0.83f, 0.65f, 0.2f), 1f, 0.7f),
                 ["Lamp"] = MaterialLibrary.Lit(MatDir + "/M_StreetLamp.mat", new Color(1f, 0.92f, 0.75f), 0f, 0.8f, emission: new Color(1f, 0.82f, 0.55f) * 2f),
                 ["Bark"] = MaterialLibrary.Lit(MatDir + "/M_PalmBark.mat", new Color(0.4f, 0.3f, 0.2f), 0f, 0.1f),
-                ["Leaves"] = MaterialLibrary.Lit(MatDir + "/M_PalmLeaves.mat", new Color(0.16f, 0.42f, 0.12f), 0f, 0.25f),
+                ["Leaves"] = MaterialLibrary.Lit(MatDir + "/M_PalmLeaves.mat", new Color(0.17f, 0.3f, 0.11f), 0f, 0.3f),
                 ["BillboardPanel"] = MaterialLibrary.Lit(MatDir + "/M_Billboard_Default.mat", Color.white, 0f, 0.3f),
                 ["Glass"] = MaterialLibrary.Lit(MatDir + "/M_VehicleGlass_Dark.mat", new Color(0.05f, 0.07f, 0.08f), 0.2f, 0.95f),
                 ["Tyre"] = MaterialLibrary.Lit(MatDir + "/M_Tyre_Prop.mat", new Color(0.03f, 0.03f, 0.03f), 0f, 0.1f),
                 ["Shopfront"] = MaterialLibrary.Lit(MatDir + "/M_Shopfront.mat", Color.white, 0.2f, 0.55f, baseMap: shopfront),
+                ["Paving"] = MaterialLibrary.Lit(MatDir + "/M_Paving.mat", Color.white, 0f, 0.15f, baseMap: paving),
                 ["WaterTank"] = MaterialLibrary.Lit(MatDir + "/M_WaterTank.mat", new Color(0.05f, 0.05f, 0.06f), 0f, 0.45f),
                 ["Balcony_White"] = MaterialLibrary.Lit(MatDir + "/M_Facade_Balcony_White.mat", new Color(0.95f, 0.94f, 0.9f), 0f, 0.25f, baseMap: balcony),
                 ["Balcony_Sand"] = MaterialLibrary.Lit(MatDir + "/M_Facade_Balcony_Sand.mat", new Color(0.86f, 0.76f, 0.6f), 0f, 0.2f, baseMap: balcony),
@@ -368,8 +370,9 @@ namespace SommyartGT.EditorTools
                 {
                     var bc = copy.AddComponent<BoxCollider>();
                     bc.center = b.center;
-                    bc.size = child.name == "PalmTree" || child.name == "StreetLight" ? new Vector3(0.5f, b.size.y, 0.5f) : b.size;
-                    if (child.name == "SignGantry" || child.name == "StreetLight") bc.enabled = false;   // only their poles matter
+                    bool trunk = child.name == "PalmTree" || child.name == "ShadeTree" || child.name == "StreetLight";
+                    bc.size = trunk ? new Vector3(0.5f, b.size.y, 0.5f) : b.size;
+                    if (child.name == "SignGantry" || child.name == "StreetLight" || child.name == "Bush") bc.enabled = false;   // poles matter; shrubs are soft
                 }
                 if (child.name == "StreetLight") AddLampLights(go);
                 string path = $"{PropPrefabDir}/PF_{child.name}.prefab";

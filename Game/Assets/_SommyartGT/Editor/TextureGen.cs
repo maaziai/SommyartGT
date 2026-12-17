@@ -86,6 +86,21 @@ namespace SommyartGT.EditorTools
             return new Color(n.x * 0.5f + 0.5f, n.y * 0.5f + 0.5f, n.z * 0.5f + 0.5f, 1f);
         }
 
+        /// <summary>2 m tile of interlocking concrete pavers (20 x 10 cm, running bond), grey with a few red bands.</summary>
+        public static Color Paving(float u, float v)
+        {
+            const int rows = 20;
+            int row = Mathf.FloorToInt(v * rows);
+            float shifted = u * 10f + (row % 2) * 0.5f;
+            int col = Mathf.FloorToInt(shifted);
+            float fu = shifted - col, fv = v * rows - row;
+            if (fu < 0.04f || fv < 0.08f) return new Color(0.28f, 0.27f, 0.25f);                   // joints
+            bool red = Noise(col * 0.91f, row * 0.77f, 2.1f) > 0.72f;                                  // the odd red paver
+            float tone = 0.85f + 0.15f * Noise(col * 0.37f + row * 1.7f, row * 0.53f, 1.3f) + 0.06f * Grain(u, v, 90f);
+            Color baseC = red ? new Color(0.58f, 0.3f, 0.24f) : new Color(0.6f, 0.58f, 0.54f);
+            return baseC * tone;
+        }
+
         /// <summary>Tiling wave normal map for the lagoon: whole-number frequencies so it repeats seamlessly.</summary>
         public static Color WaterNormal(float u, float v)
         {
