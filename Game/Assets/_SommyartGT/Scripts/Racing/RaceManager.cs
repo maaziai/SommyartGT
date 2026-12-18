@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using SommyartGT.Cameras;
 using SommyartGT.Environment;
@@ -110,6 +110,7 @@ namespace SommyartGT.Racing
                 PlayerSlot ps = RaceSession.Players[p];
                 RacerProgress r = SpawnCar(catalog, ps.carId, slot++);
                 r.playerIndex = p;
+                r.GetComponent<CarEffects>().shakesCamera = true;
                 r.racerName = humans > 1 ? $"Player {p + 1}" : "You";
                 var appearance = r.GetComponent<VehicleAppearance>();
                 if (appearance != null)
@@ -131,6 +132,7 @@ namespace SommyartGT.Racing
             Quaternion rot = Quaternion.Euler(0f, g.yaw, 0f);
             VehicleController car = catalog.Spawn(carId, g.position + Vector3.up * 0.5f, rot);
             car.inputEnabled = false;
+            car.gameObject.AddComponent<CarEffects>();   // skid marks, tyre smoke, sparks
             var r = car.gameObject.AddComponent<RacerProgress>();
             r.Begin(track);
             r.LapCompleted += OnLapCompleted;
@@ -141,7 +143,9 @@ namespace SommyartGT.Racing
         private PlayerView CreatePlayerView(int index, int count, RacerProgress racer, PlayerSlot slot)
         {
             var input = racer.gameObject.AddComponent<PlayerVehicleInput>();
-            input.Configure(slot.scheme, slot.gamepadIndex);
+            // One player drives with any keyboard, pad or touch; split-screen players are kept to their own devices.
+            if (count == 1) input.Configure("", 0);
+            else input.Configure(slot.scheme, slot.gamepadIndex);
             racer.Car.InputSource = input;
 
             Camera cam;
@@ -228,6 +232,7 @@ namespace SommyartGT.Racing
             {
                 racer.MarkFinished(Clock);
                 _finishOrder.Add(racer);
+                UpdatePositions();   // listeners read the final place
                 RacerFinished?.Invoke(racer);
                 if (racer.playerIndex >= 0)
                 {

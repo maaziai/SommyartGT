@@ -47,7 +47,8 @@ namespace SommyartGT.Audio
             s.loop = true;
             s.playOnAwake = false;
             s.spatialBlend = 0f;
-            s.ignoreListenerPause = true;
+            // Music pauses with the race (RaceAudio pauses the listener); only UI clicks ignore that.
+            s.ignoreListenerPause = false;
             return s;
         }
 

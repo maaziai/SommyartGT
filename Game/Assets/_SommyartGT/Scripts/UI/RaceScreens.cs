@@ -1,4 +1,4 @@
-using SommyartGT.Core;
+﻿using SommyartGT.Core;
 using SommyartGT.Racing;
 using UnityEngine;
 using UnityEngine.UI;
@@ -14,7 +14,7 @@ namespace SommyartGT.UI
     {
         private RaceManager _race;
         private Canvas _canvas;
-        private GameObject _pause, _results, _settings;
+        private GameObject _pause, _results, _settings, _controls;
 
         private void Start()
         {
@@ -39,7 +39,7 @@ namespace SommyartGT.UI
             dim.rectTransform.Fill();
             _pause = dim.gameObject;
             Image box = UIKit.Panel("Box", dim.transform, Brand.CarbonPanel);
-            box.rectTransform.At(new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(620f, 640f));
+            box.rectTransform.At(new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(620f, 740f));
             Text title = UIKit.Label("Title", box.transform, "PAUSED", 56, TextAnchor.MiddleCenter, Brand.White, FontStyle.Bold);
             title.rectTransform.Place(new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0f, -110f), new Vector2(0f, -20f));
             RectTransform list = UIKit.Rect("Buttons", box.transform).Place(Vector2.zero, Vector2.one, new Vector2(60f, 40f), new Vector2(-60f, -130f));
@@ -56,6 +56,7 @@ namespace SommyartGT.UI
                 Time.timeScale = 1f;
                 SceneFlow.LoadRace();
             }), 76f);
+            UIKit.Height(UIKit.Button("Controls", list, "CONTROLS", () => _controls.SetActive(true)), 76f);
             UIKit.Height(UIKit.Button("Settings", list, "SETTINGS", () => _settings.SetActive(true)), 76f);
             UIKit.Height(UIKit.Button("Quit", list, "QUIT TO MAIN MENU", () =>
             {
@@ -64,6 +65,7 @@ namespace SommyartGT.UI
             }), 76f);
             _settings = SettingsPanel.Build(_canvas.transform, () => _settings.SetActive(false)).gameObject;
             _settings.SetActive(false);
+            _controls = ControlsGuide.Build(_canvas.transform, () => { _controls.SetActive(false); _resumeButton.Select(); }).gameObject;
             _pause.SetActive(false);
             _resumeButton = resume;
         }
@@ -73,7 +75,7 @@ namespace SommyartGT.UI
         private void OnPause(bool paused)
         {
             _pause.SetActive(paused);
-            if (!paused) _settings.SetActive(false);
+            if (!paused) { _settings.SetActive(false); _controls.SetActive(false); }
             if (paused) _resumeButton.Select();
         }
 

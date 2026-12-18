@@ -100,6 +100,7 @@ namespace SommyartGT.Cameras
             var go = new GameObject("CM " + name);
             go.transform.SetParent(transform, false);
             var cam = go.AddComponent<CinemachineCamera>();
+            go.AddComponent<CameraShakeExtension>().source = _target.GetComponent<CarEffects>();
             cam.OutputChannel = channel;
             cam.Lens.FieldOfView = baseFov;
             cam.Lens.NearClipPlane = 0.05f;

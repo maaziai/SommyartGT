@@ -27,7 +27,9 @@ namespace SommyartGT.EditorTools
         public static void BuildTrack() => Run("BuildTrack", () =>
         {
             AssetDatabase.Refresh();
+            VehicleFactory.RefreshMaterials();   // clear-coat paint and light glow follow the visual style
             Report(TrackBuilder.Build());
+            Report(TrackBuilder.BuildVictoriaIsland());
         });
 
         public static void BuildFrontend() => Run("BuildFrontend", () =>
@@ -43,6 +45,7 @@ namespace SommyartGT.EditorTools
             Debug.Log(VehicleFactory.BuildAll());
             Debug.Log(DriveTestSceneBuilder.Build());
             Report(TrackBuilder.Build());
+            Report(TrackBuilder.BuildVictoriaIsland());
             Report(FrontendBuilder.Build());
         });
 
@@ -50,7 +53,24 @@ namespace SommyartGT.EditorTools
         {
             AssetDatabase.Refresh();
             Report(TrackBuilder.Build());
+            Report(TrackBuilder.BuildVictoriaIsland());
             Report(MobileSetup.BuildApk());
+        });
+
+        /// <summary>Builds the Windows game to Build/Windows/SommyartGT.exe.</summary>
+        public static void BuildWindows() => Run("BuildWindows", () =>
+        {
+            string exe = System.IO.Path.GetFullPath(System.IO.Path.Combine(Application.dataPath, "..", "..", "Build", "Windows", "SommyartGT.exe"));
+            var report = UnityEditor.BuildPipeline.BuildPlayer(new UnityEditor.BuildPlayerOptions
+            {
+                scenes = EditorBuildSettingsScene.GetActiveSceneList(EditorBuildSettings.scenes),
+                locationPathName = exe,
+                target = BuildTarget.StandaloneWindows64,
+                options = UnityEditor.BuildOptions.None
+            });
+            if (report.summary.result != UnityEditor.Build.Reporting.BuildResult.Succeeded)
+                throw new Exception($"Windows build {report.summary.result}, {report.summary.totalErrors} errors");
+            Report($"Windows: built {exe} in {report.summary.totalTime.TotalMinutes:0.0} min");
         });
 
         public static void TrackShots() => Run("TrackShots", () => Debug.Log(SceneShots.Track()));

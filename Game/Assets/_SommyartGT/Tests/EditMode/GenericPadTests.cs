@@ -1,4 +1,4 @@
-﻿using System.Runtime.InteropServices;
+using System.Runtime.InteropServices;
 using NUnit.Framework;
 using SommyartGT.InputHandling;
 using UnityEngine.InputSystem;
@@ -52,6 +52,20 @@ namespace SommyartGT.Tests.EditMode
             InputSystem.Update();
             Assert.AreEqual(2, Gamepad.all.Count, "both pads are gamepads");
             Assert.AreEqual(0, Joystick.all.Count);
+        }
+
+        [Test]
+        public void SameNameButAnotherVendor_IsLeftAlone()
+        {
+            InputDeviceDescription other = Description;
+            other.capabilities = Caps.Replace("\"vendorId\":2064", "\"vendorId\":4660");
+            InputSystem.AddDevice(other);
+            InputSystem.Update();
+            Assert.AreEqual(0, Gamepad.all.Count, "a different adapter keeps its own layout");
+
+            InputSystem.AddDevice(Description);
+            InputSystem.Update();
+            Assert.AreEqual(1, Gamepad.all.Count, "the real adapter is still mapped");
         }
 
         [Test]

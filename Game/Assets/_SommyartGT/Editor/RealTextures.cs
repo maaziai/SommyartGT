@@ -1,0 +1,149 @@
+using System.IO;
+using UnityEditor;
+using UnityEngine;
+using UnityEngine.Rendering;
+
+namespace SommyartGT.EditorTools
+{
+    /// <summary>
+    /// Photo-scanned surfaces and a real photographed sky from Poly Haven (CC0, public domain:
+    /// https://polyhaven.com/license), stored under Art/ThirdParty/PolyHaven. When the files are
+    /// there, the track uses them; without them it falls back to the procedural textures.
+    /// </summary>
+    public static class RealTextures
+    {
+        public const string Dir = "Assets/_SommyartGT/Art/ThirdParty/PolyHaven";
+        public const string SkyHdr = Dir + "/industrial_sunset_02_puresky_2k.hdr";
+        public const string SkyMaterialPath = "Assets/_SommyartGT/Art/Materials/Environment/M_Sky_PolyHaven.mat";
+        public const string AsphaltDetailPath = Dir + "/T_AsphaltTrack_Detail.png";
+
+        public static bool Available => File.Exists(Path.GetFullPath(SkyHdr)) && File.Exists(Path.GetFullPath(Tex("asphalt_track", "diff")));
+
+        public static string Tex(string asset, string map) => $"{Dir}/{asset}_{map}_1k.jpg";
+
+        /// <summary>Loads a Poly Haven map, making sure normal maps import as normal maps.</summary>
+        public static Texture2D Load(string asset, string map)
+        {
+            string path = Tex(asset, map);
+            if (map == "nor_gl" && AssetImporter.GetAtPath(path) is TextureImporter ti && ti.textureType != TextureImporterType.NormalMap)
+            {
+                ti.textureType = TextureImporterType.NormalMap;
+                ti.SaveAndReimport();
+            }
+            return AssetDatabase.LoadAssetAtPath<Texture2D>(path);
+        }
+
+        /// <summary>
+        /// A grey-centred copy of the photo asphalt for URP's detail map (multiply x2): the
+        /// painted lane texture keeps its lines and colour, the photo adds real stone and wear.
+        /// </summary>
+        public static Texture2D AsphaltDetail()
+        {
+            var existing = AssetDatabase.LoadAssetAtPath<Texture2D>(AsphaltDetailPath);
+            if (existing != null) return existing;
+            var src = new Texture2D(2, 2);
+            src.LoadImage(File.ReadAllBytes(Path.GetFullPath(Tex("asphalt_track", "diff"))));
+            Color[] px = src.GetPixels();
+            float mean = 0f;
+            foreach (Color c in px) mean += c.grayscale;
+            mean /= px.Length;
+            for (int i = 0; i < px.Length; i++)
+            {
+                float g = Mathf.Clamp01(0.5f + (px[i].grayscale - mean) * 0.7f);
+                px[i] = new Color(g, g, g, 1f);
+            }
+            var outTex = new Texture2D(src.width, src.height, TextureFormat.RGBA32, true);
+            outTex.SetPixels(px);
+            outTex.Apply();
+            File.WriteAllBytes(Path.GetFullPath(AsphaltDetailPath), outTex.EncodeToPNG());
+            Object.DestroyImmediate(src);
+            Object.DestroyImmediate(outTex);
+            AssetDatabase.ImportAsset(AsphaltDetailPath);
+            if (AssetImporter.GetAtPath(AsphaltDetailPath) is TextureImporter ti) { ti.sRGBTexture = false; ti.SaveAndReimport(); }
+            return AssetDatabase.LoadAssetAtPath<Texture2D>(AsphaltDetailPath);
+        }
+
+        /// <summary>Adds photo asphalt as a detail layer on the lane-marked road material.</summary>
+        public static void DressRoad(Material road)
+        {
+            road.SetTexture("_DetailAlbedoMap", AsphaltDetail());
+            road.SetTexture("_DetailNormalMap", Load("asphalt_track", "nor_gl"));
+            road.SetTextureScale("_DetailAlbedoMap", new Vector2(12f, 7f));
+            road.SetFloat("_DetailAlbedoMapScale", 1f);
+            road.SetFloat("_DetailNormalMapScale", 0.6f);
+            road.EnableKeyword("_DETAIL_MULX2");
+            EditorUtility.SetDirty(road);
+        }
+
+        /// <summary>Puts a photo surface (colour and normal) on a material.</summary>
+        public static void Dress(Material m, string asset, Vector2 tiling, Color tint)
+        {
+            m.SetTexture("_BaseMap", Load(asset, "diff"));
+            m.SetTextureScale("_BaseMap", tiling);
+            m.SetColor("_BaseColor", tint);
+            m.SetTexture("_BumpMap", Load(asset, "nor_gl"));
+            m.SetTextureScale("_BumpMap", tiling);
+            m.EnableKeyword("_NORMALMAP");
+            EditorUtility.SetDirty(m);
+        }
+
+        /// <summary>
+        /// The photographed sky as the skybox, and the direction of its sun (the brightest
+        /// pixel), so shadows in the scene fall the same way as in the photo.
+        /// </summary>
+        public static Material Sky(out Vector3 sunDirection)
+        {
+            if (AssetImporter.GetAtPath(SkyHdr) is TextureImporter ti && (!ti.isReadable || ti.mipmapEnabled))
+            {
+                ti.isReadable = true;
+                ti.mipmapEnabled = false;
+                ti.wrapModeU = TextureWrapMode.Repeat;
+                ti.wrapModeV = TextureWrapMode.Clamp;
+                ti.textureCompression = TextureImporterCompression.CompressedHQ;
+                ti.SaveAndReimport();
+            }
+            var hdr = AssetDatabase.LoadAssetAtPath<Texture2D>(SkyHdr);
+            sunDirection = FindSun(hdr);
+
+            Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(SkyMaterialPath)));
+            var mat = AssetDatabase.LoadAssetAtPath<Material>(SkyMaterialPath);
+            bool created = mat == null;
+            if (created) mat = new Material(Shader.Find("Skybox/Panoramic")) { name = "M_Sky_PolyHaven" };
+            mat.SetTexture("_MainTex", hdr);
+            mat.SetFloat("_Mapping", 1f);      // latitude-longitude
+            mat.SetFloat("_ImageType", 0f);    // full 360 degrees
+            mat.SetFloat("_Exposure", 1.0f);
+            mat.SetFloat("_Rotation", 0f);
+            if (created) AssetDatabase.CreateAsset(mat, SkyMaterialPath);
+            else EditorUtility.SetDirty(mat);
+            return mat;
+        }
+
+        /// <summary>World direction towards the brightest pixel of a lat-long panorama.</summary>
+        public static Vector3 FindSun(Texture2D pano)
+        {
+            Color[] px = pano.GetPixels();
+            int w = pano.width, h = pano.height, best = 0;
+            float max = -1f;
+            for (int i = 0; i < px.Length; i++)
+            {
+                float l = px[i].r + px[i].g + px[i].b;
+                if (l > max) { max = l; best = i; }
+            }
+            float u = (best % w + 0.5f) / w, v = (best / w + 0.5f) / h;
+            return PanoDirection(u, v);
+        }
+
+        /// <summary>
+        /// Inverse of Unity's Skybox/Panoramic lat-long lookup (rotation 0):
+        /// u = 0.5 - atan2(z, x) / 2pi, v = 1 - acos(y) / pi.
+        /// </summary>
+        public static Vector3 PanoDirection(float u, float v)
+        {
+            float phi = (0.5f - u) * 2f * Mathf.PI;
+            float y = Mathf.Cos(Mathf.PI * (1f - v));
+            float r = Mathf.Sqrt(Mathf.Max(0f, 1f - y * y));
+            return new Vector3(Mathf.Cos(phi) * r, y, Mathf.Sin(phi) * r).normalized;
+        }
+    }
+}

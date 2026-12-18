@@ -19,6 +19,8 @@ namespace SommyartGT.Racing
 
         public string trackId = "LagosGrandExpressway";
         public string displayName = "Lagos Grand Expressway";
+        [Tooltip("Credit the track's data needs on screen, such as the OpenStreetMap licence line")]
+        public string attribution = "";
         public float roadWidth = 16f;
         public float drivableHalfWidth = 10.5f;
         public Vector3[] centre = Array.Empty<Vector3>();

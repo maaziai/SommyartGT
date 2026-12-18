@@ -83,6 +83,16 @@ namespace SommyartGT.Vehicles
             SetActive(rimStyle2, RimStyle == 2);
         }
 
+        /// <summary>The spoiler a car is built with (its prefab's active spoiler), for "default" in the menus.</summary>
+        public static int DefaultSpoilerOf(GameObject prefab)
+        {
+            var a = prefab != null ? prefab.GetComponent<VehicleAppearance>() : null;
+            if (a == null) return 0;
+            if (a.spoilerWing != null && a.spoilerWing.activeSelf) return 2;
+            if (a.spoilerLip != null && a.spoilerLip.activeSelf) return 1;
+            return 0;
+        }
+
         public void SetSpoiler(int spoiler)
         {
             Spoiler = Mathf.Clamp(spoiler, 0, SpoilerCount - 1);

@@ -1,7 +1,8 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.HID;
 using UnityEngine.InputSystem.Layouts;
 #if UNITY_EDITOR
 using UnityEditor;
@@ -79,7 +80,12 @@ namespace SommyartGT.InputHandling
         {
             if (d is Gamepad || d.description.interfaceName != "HID") return null;
             string product = (d.description.product ?? "").Trim();
-            return Maps.FirstOrDefault(m => product.StartsWith(m.productPrefix));
+            PadMap map = Maps.FirstOrDefault(m => product.StartsWith(m.productPrefix));
+            if (map == null) return null;
+            // Same name is not enough: the layout is built from this device's report offsets.
+            HID.HIDDeviceDescriptor hid = HID.HIDDeviceDescriptor.FromJson(d.description.capabilities);
+            return hid.vendorId == map.vendorId && hid.productId == map.productId && hid.usagePage == HID.UsagePage.GenericDesktop
+                ? map : null;
         }
 
         private static void Adopt(InputDevice device)

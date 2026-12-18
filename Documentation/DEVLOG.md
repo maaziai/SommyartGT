@@ -90,11 +90,11 @@
 ## 2026-12-15 (night): Milestone 6, garage, customisation and career
 
 - Branch `milestone-6/garage-career` (stacked on Milestone 5). The garage, customisation and career code landed with the menus in Milestone 4; this milestone adds its tests and notes.
-- Save file (`SaveSystem`, JSON in the player's data folder): 15,000 starting credits, SGT Vanguard and SGT EkoR owned, prices 25,000 (Zuma), 60,000 (Harmattan), 90,000 (Naija GT). A corrupt file starts a fresh save instead of crashing.
+- Save file (`SaveSystem`, JSON in the player's data folder): 15,000 starting credits, SGT Vanguard and SGT EkoR owned, prices 25,000 (Zuma), 60,000 (Harmattan), 90,000 (Naija GT). A corrupt file starts a fresh save instead of crashing (from the Milestone 4 review on, it is recovered from a backup first, and an unreadable copy is kept).
 - Garage: buy cars, five upgrades per car (engine +6% power, brakes +8%, tyres +4% grip, suspension +8% stiffness, weight reduction -3% mass per level), three levels each at 4,000, 9,000 and 16,000 credits. Upgrades change the car's physics in races, not just a number.
 - Customisation: 12 paint colours, three rim styles, five rim colours, three spoilers, saved per car and shown on the car in the showroom and in races.
 - Career: six events on the Lagos track (Island Sprint, Lagoon Bridge Cup, Harmattan Haze, Rainy Season Run, Eko Night Lights, Grand Expressway Final) with rising difficulty, rain and night; each unlocks after enough podium finishes, and career rewards are double.
-- Credits: 1st to last place pay out after each race (none in Time Trial or Practice); best laps are saved per car.
+- Credits: 1st to last place pay out after each race (none in Time Trial, Practice or split-screen Multiplayer; Career pays double); best laps are saved per car.
 - Tests: four new menu tests press the real buttons: an engine upgrade spends the right credits and raises the level and power; buying the Zuma with 30,000 credits leaves 5,000; a chosen paint swatch is saved; the second career event is locked on a new save. Full run: edit-mode 91 of 91, play-mode 35 of 35.
 
 ## 2026-12-15 (night): Milestone 7, audio
@@ -114,3 +114,19 @@
 - The person's USB pads ("Twin USB Gamepad" adapter, two PlayStation-style pads) reach Windows as plain HID joysticks, so the game ignored them. `GenericPadSupport` re-labels the adapter's HID layout as a Gamepad layout (same report bytes), so both pads appear as gamepads for every binding, menu and split-screen slot. Button numbers came from the person pressing each button while `Editor/GamepadProbe` recorded (4 = bottom/A, 1 = top, 5/6 = L2/R2, 10 = START).
 - Tests: touch GO + right drives and steers the car (33 km/h after 2 s), BRAKE brakes, pause pauses, no touch buttons on a PC; the recorded pad description and 8-byte reports become two gamepads with the right buttons and stick. Full run: edit-mode 93 of 93, play-mode 40 of 40.
 - Still needs a person: a two-player race with the real pads, and a run on an Android phone.
+
+## 2026-12-16: Milestone 9, polish (first part)
+
+- Branch `milestone-9/polish` (stacked on Milestone 8).
+- Every car in a race gets `CarEffects`: skid marks (one pooled mesh per car, fading), tyre smoke when sliding, sparks on impacts. The particle material ships through `Resources/Effects/M_ParticleUnlit` so the shader is in builds.
+- Camera shake on the player's own crashes (a Cinemachine extension on each camera rig, decaying in about half a second). The Camera shake option is back in Settings now that it does something.
+- `BatchTasks.BuildWindows` builds the PC game to `Build/Windows/SommyartGT.exe`.
+- Tests: a sideways slide lays skid marks; driving into a wall makes sparks and shakes the camera, and the shake dies away. Full run: edit-mode 93 of 93, play-mode 42 of 42.
+
+## 2026-12-16: Milestone 9, controls guide and visual pass
+
+- After the first play test (racing worked, controls were unclear): a "How to drive" page on the main menu and in the pause menu, with each gamepad button named and given the number printed on generic USB pads, and the keyboard keys for both players read from the live bindings. A controls line sits under the countdown and fades 5 s after GO.
+- Look: evening sun (24 degrees, warm), a procedural golden-hour sky, a stronger grade (ACES, bloom 0.85, contrast, warm highlights and cool shadows), clear-coat car paint (URP Complex Lit), brighter car lights and street lamps, a glossier road.
+- `VisualQuality` in race scenes: speed lines above 120 km/h from Medium up; motion blur, chromatic fringe and a time-sliced reflection probe that follows player 1's car on High and Ultra.
+- Honest limit: lighting and grading help, but the buildings, palms and props are still simple shapes. A real step towards a modern arcade-racer look needs a Blender art pass on the props and cars.
+- Tests: edit-mode 93 of 93, play-mode 45 of 45 (the paint test now expects Complex Lit with a clear coat).

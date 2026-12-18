@@ -20,5 +20,8 @@ EditorBuildSettings:
   - enabled: 1
     path: Assets/_SommyartGT/Scenes/MainMenu.unity
     guid: caa042d7a5b243c4da5617eb6f69b877
+  - enabled: 1
+    path: Assets/_SommyartGT/Scenes/Track_VictoriaIslandIkoyi.unity
+    guid: bce3416b96246de4b89fa6d918ce4f6c
   m_configObjects:
     com.unity.input.settings.actions: {fileID: -944628639613478452, guid: 052faaac586de48259a63d0c4782560b, type: 3}

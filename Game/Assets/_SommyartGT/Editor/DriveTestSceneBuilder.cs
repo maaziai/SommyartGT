@@ -98,7 +98,10 @@ namespace SommyartGT.EditorTools
         public static void AddToBuildSettings(string path)
         {
             var scenes = new System.Collections.Generic.List<EditorBuildSettingsScene>(EditorBuildSettings.scenes);
-            if (!scenes.Exists(s => s.path == path)) scenes.Add(new EditorBuildSettingsScene(path, true));
+            int i = scenes.FindIndex(s => s.path == path);
+            // A scene the game loads by name must be enabled, even if it was listed but switched off.
+            if (i < 0) scenes.Add(new EditorBuildSettingsScene(path, true));
+            else if (!scenes[i].enabled) scenes[i] = new EditorBuildSettingsScene(path, true);
             EditorBuildSettings.scenes = scenes.ToArray();
         }
 

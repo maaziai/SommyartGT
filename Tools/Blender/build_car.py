@@ -364,6 +364,19 @@ def build_trim(p):
         box(bm, (side * (hw - 0.05), (side_y0 + side_y1) / 2, zb + 0.05), (0.06, side_y1 - side_y0, 0.06))
     for side in (1, -1):                                                              # exhaust tips
         cylinder_y(bm, (side * 0.45, y0 + L - 0.02, zb1 + 0.08), 0.045, 0.14)
+    # Wheel-arch liners: a dark open tube round each tyre, so the arches read as deep wells
+    # instead of showing the hollow inside of the body. Faces point inwards (seen from outside).
+    for name, x, y, w in wheel_layout(p):
+        u = (y - y0) / L
+        hw_axle = body_point(p, u)[0]
+        res = bmesh.ops.create_cone(bm, cap_ends=False, segments=28, radius1=p["wheel_r"] + 0.05,
+                                    radius2=p["wheel_r"] + 0.05, depth=0.34)
+        inner, outer = 0.72, hw_axle - 0.08            # from the arch cut inwards edge to just inside the skin
+        m = (Matrix.Translation(Vector((math.copysign((inner + outer) / 2, x), y, p["wheel_r"])))
+             @ Matrix.Rotation(math.pi / 2, 4, "Y") @ Matrix.Diagonal((1.0, 1.0, max(0.05, outer - inner) / 0.34, 1.0)))
+        bmesh.ops.transform(bm, matrix=m, verts=res["verts"])
+        liner_faces = list({f for v in res["verts"] for f in v.link_faces})
+        bmesh.ops.reverse_faces(bm, faces=liner_faces)
     trim = new_object("Trim", bm, ["Trim"])
     smooth(trim)
     return trim
@@ -380,15 +393,30 @@ def build_lights(p):
     bm = bmesh.new()
     hw, zb, zt = body_point(p, 0.05)
     for side in (1, -1):
-        box(bm, (side * hw * 0.66, y0 + 0.26, zt - 0.055), (hw * 0.40, 0.30, 0.04), rot_x=math.radians(-17))
-        box(bm, (side * hw * 0.80, y0 + 0.08, zb + 0.05), (0.18, 0.04, 0.03))          # daytime running light
-    front = new_object("Lights_Front", bm, ["LightFront"])
+        cx = side * hw * 0.66
+        # Lamp cluster: black housing, clear lens, two chrome projector bowls with glowing cores.
+        box(bm, (cx, y0 + 0.27, zt - 0.068), (hw * 0.42, 0.30, 0.035), rot_x=math.radians(-17), mat_index=2)
+        box(bm, (cx, y0 + 0.25, zt - 0.05), (hw * 0.40, 0.29, 0.012), rot_x=math.radians(-17))
+        for k in (-1, 1):
+            res = bmesh.ops.create_cone(bm, cap_ends=True, segments=16, radius1=0.045, radius2=0.03, depth=0.05)
+            m = (Matrix.Translation(Vector((cx + k * hw * 0.11, y0 + 0.22, zt - 0.062)))
+                 @ Matrix.Rotation(math.radians(-17), 4, "X") @ Matrix.Rotation(math.pi / 2, 4, "X"))
+            bmesh.ops.transform(bm, matrix=m, verts=res["verts"])
+            for f in {f for v in res["verts"] for f in v.link_faces}:
+                f.material_index = 1
+        # L-shaped daytime running light under the cluster.
+        box(bm, (side * hw * 0.80, y0 + 0.08, zb + 0.05), (0.20, 0.035, 0.022))
+        box(bm, (side * hw * 0.90, y0 + 0.09, zb + 0.10), (0.025, 0.035, 0.10))
+    front = new_object("Lights_Front", bm, ["LightFront", "Chrome", "Trim"])
     bm = bmesh.new()
     hw, zb, zt = body_point(p, 0.985)
     box(bm, (0, y0 + L - 0.035, zt - 0.06), (hw * 1.8, 0.05, 0.045))                    # full-width light bar
+    box(bm, (0, y0 + L - 0.03, zt - 0.10), (hw * 1.84, 0.05, 0.03), mat_index=1)       # dark lens band
     for side in (1, -1):
         box(bm, (side * hw * 0.78, y0 + L - 0.04, zt - 0.10), (hw * 0.34, 0.05, 0.10))
-    rear = new_object("Lights_Rear", bm, ["LightRear"])
+        for k in range(3):                                                              # stacked LED blades
+            box(bm, (side * hw * 0.78, y0 + L - 0.012, zt - 0.075 - k * 0.025), (hw * 0.30, 0.02, 0.008))
+    rear = new_object("Lights_Rear", bm, ["LightRear", "Trim"])
     return front, rear
 
 
@@ -398,9 +426,16 @@ def build_mirrors(p):
     hw, _, zt = body_point(p, u)
     bm = bmesh.new()
     for side in (1, -1):
-        box(bm, (side * (p["cabin_w"] + 0.09), y0 + u * L, zt + 0.08), (0.12, 0.08, 0.06))
-        box(bm, (side * (p["cabin_w"] + 0.02), y0 + u * L + 0.02, zt + 0.05), (0.08, 0.03, 0.02))
-    mirrors = new_object("Mirrors", bm, ["Paint"])
+        # Stalk from the door top out to the housing, so the mirror is attached to the car.
+        box(bm, (side * (p["cabin_w"] + 0.03), y0 + u * L + 0.03, zt + 0.035), (0.12, 0.05, 0.025), mat_index=1)
+        box(bm, (side * (p["cabin_w"] + 0.07), y0 + u * L + 0.03, zt - 0.03), (0.035, 0.05, 0.2), mat_index=1)   # post into the door
+        box(bm, (side * (p["cabin_w"] + 0.14), y0 + u * L, zt + 0.075), (0.14, 0.09, 0.07))
+        box(bm, (side * (p["cabin_w"] + 0.14), y0 + u * L + 0.046, zt + 0.075), (0.12, 0.004, 0.055), mat_index=2)
+    mirrors = new_object("Mirrors", bm, ["Paint", "Trim", "Chrome"])
+    bev = mirrors.modifiers.new("Bevel", "BEVEL")
+    bev.width = 0.018
+    bev.segments = 2
+    apply_modifiers(mirrors)
     smooth(mirrors)
     return mirrors
 

@@ -77,7 +77,10 @@ namespace SommyartGT.Tests.EditMode
                 foreach (Material m in r.sharedMaterials)
                 {
                     Assert.IsNotNull(m, r.name);
-                    Assert.AreEqual("Universal Render Pipeline/Lit", m.shader.name, $"{r.name}: {m.name}");
+                    // Paint is URP Complex Lit with a clear coat; every other car material is URP Lit.
+                    string expected = m.name == "M_Car_Paint" ? "Universal Render Pipeline/Complex Lit" : "Universal Render Pipeline/Lit";
+                    Assert.AreEqual(expected, m.shader.name, $"{r.name}: {m.name}");
+                    if (m.name == "M_Car_Paint") Assert.IsTrue(m.IsKeywordEnabled("_CLEARCOAT"), "paint has a clear coat");
                 }
             }
             Assert.IsNotNull(prefab.GetComponentInChildren<LODGroup>());

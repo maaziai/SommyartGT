@@ -1,4 +1,4 @@
-﻿using System.Collections;
+using System.Collections;
 using System.Reflection;
 using NUnit.Framework;
 using SommyartGT.Garage;
@@ -64,8 +64,8 @@ namespace SommyartGT.Tests.PlayMode
         [UnityTest]
         public IEnumerator MainMenuButtons_EachOpenTheirScreen()
         {
-            string[] buttons = { "PLAY", "GARAGE", "CAREER MODE", "MULTIPLAYER", "SETTINGS" };
-            string[] screens = { "Mode", "Garage", "Career", "Multiplayer", "Settings" };
+            string[] buttons = { "PLAY", "GARAGE", "CAREER MODE", "MULTIPLAYER", "HOW TO DRIVE", "SETTINGS" };
+            string[] screens = { "Mode", "Garage", "Career", "Multiplayer", "Controls", "Settings" };
             for (int i = 0; i < buttons.Length; i++)
             {
                 Assert.AreEqual("Main", Current);
@@ -77,6 +77,23 @@ namespace SommyartGT.Tests.PlayMode
             }
         }
 
+        [UnityTest]
+        public IEnumerator HowToDrive_ListsGamepadAndKeyboardControls()
+        {
+            Press("HOW TO DRIVE");
+            yield return null;
+            Assert.AreEqual("Controls", Current);
+            var all = new System.Text.StringBuilder();
+            foreach (Text t in _menu.GetComponentsInChildren<Text>(false)) all.AppendLine(t.text);
+            string text = all.ToString();
+            Debug.Log("Controls guide:\n" + text);
+            foreach (string expected in new[] { "HOW TO DRIVE", "R2 (right trigger)", "button 6", "L2 (left trigger)", "Left stick", "START", "Up Arrow", "W", "Escape" })
+                StringAssert.Contains(expected, text, $"guide shows {expected}");
+            Press("BACK");
+            yield return null;
+            Assert.AreEqual("Main", Current, "BACK closes the guide");
+        }
+
         private Button Find(string label, int nth = 0)
         {
             foreach (Button b in _menu.GetComponentsInChildren<Button>(false))
@@ -86,6 +103,74 @@ namespace SommyartGT.Tests.PlayMode
             }
             Assert.Fail($"No visible button '{label}' on screen {Current}");
             return null;
+        }
+
+        [UnityTest]
+        public IEnumerator CarSelect_NextAndPrevious_MoveThroughTheCars()
+        {
+            Press("PLAY");
+            yield return null;
+            Press("QUICK RACE");
+            yield return null;
+            Assert.AreEqual("CarSelect", Current);
+            FieldInfo index = typeof(MainMenu).GetField("_carIndex", BindingFlags.NonPublic | BindingFlags.Instance);
+            int n = SommyartGT.Vehicles.VehicleCatalog.Load().cars.Length;
+            int start = (int)index.GetValue(_menu);
+            Press("Next");
+            yield return null;
+            Assert.AreEqual((start + 1) % n, (int)index.GetValue(_menu), "NEXT shows the next car");
+            Press("Next");
+            yield return null;
+            Assert.AreEqual((start + 2) % n, (int)index.GetValue(_menu), "and the one after");
+            Press("Prev");
+            yield return null;
+            Assert.AreEqual((start + 1) % n, (int)index.GetValue(_menu), "PREVIOUS steps back");
+        }
+
+        [UnityTest]
+        public IEnumerator Customise_SwatchesFitAboveTheRimsRow()
+        {
+            Press("GARAGE");
+            yield return null;
+            Press("CUSTOMISE PAINT, RIMS & SPOILER");
+            yield return null;
+            Canvas.ForceUpdateCanvases();
+            RectTransform grid = null, rims = null;
+            foreach (RectTransform r in _menu.GetComponentsInChildren<RectTransform>(false))
+            {
+                if (r.name == "Swatches") grid = r;
+                if (r.name == "Rims") rims = r;
+            }
+            Assert.IsNotNull(grid);
+            Assert.IsNotNull(rims);
+            var corners = new Vector3[4];
+            rims.GetWorldCorners(corners);
+            float rimsTop = corners[1].y;
+            foreach (Transform s in grid)
+            {
+                ((RectTransform)s).GetWorldCorners(corners);
+                Assert.That(corners[0].y, Is.GreaterThanOrEqualTo(rimsTop - 0.5f), $"swatch {s.GetSiblingIndex()} stays above the Rims row");
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator Garage_EveryButtonCanBeScrolledIntoView()
+        {
+            Press("GARAGE");
+            yield return null;
+            Canvas.ForceUpdateCanvases();
+            ScrollRect scroll = _menu.GetComponentInChildren<ScrollRect>(false);
+            Assert.IsNotNull(scroll, "the garage list scrolls");
+            Button back = Find("BACK");
+            back.Select();
+            yield return null;
+            yield return null;
+            var viewport = (RectTransform)scroll.transform;
+            var corners = new Vector3[4];
+            viewport.GetWorldCorners(corners);
+            float bottom = corners[0].y;
+            ((RectTransform)back.transform).GetWorldCorners(corners);
+            Assert.That(corners[0].y, Is.GreaterThanOrEqualTo(bottom - 0.5f), "BACK scrolled into view when selected");
         }
 
         [UnityTest]

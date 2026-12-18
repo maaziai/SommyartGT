@@ -14,7 +14,8 @@ namespace SommyartGT.Tests.EditMode
         public void SetUp()
         {
             _path = Path.Combine(Application.temporaryCachePath, "save_test.json");
-            if (File.Exists(_path)) File.Delete(_path);
+            foreach (string f in new[] { _path, _path + ".bak", _path + ".tmp", _path + ".corrupt" })
+                if (File.Exists(f)) File.Delete(f);
             SaveSystem.PathOverride = _path;
             SaveSystem.Load();
         }
@@ -24,7 +25,8 @@ namespace SommyartGT.Tests.EditMode
         {
             SaveSystem.PathOverride = null;
             SaveSystem.Load();
-            if (File.Exists(_path)) File.Delete(_path);
+            foreach (string f in new[] { _path, _path + ".bak", _path + ".tmp", _path + ".corrupt" })
+                if (File.Exists(f)) File.Delete(f);
         }
 
         [Test]
@@ -77,8 +79,85 @@ namespace SommyartGT.Tests.EditMode
         public void CorruptSaveFile_StartsFresh()
         {
             File.WriteAllText(_path, "{ not json");
+            UnityEngine.TestTools.LogAssert.ignoreFailingMessages = true;
             SaveSystem.Load();
+            UnityEngine.TestTools.LogAssert.ignoreFailingMessages = false;
             Assert.AreEqual(15000, SaveSystem.Data.credits);
+            Assert.IsTrue(SaveSystem.LoadFailed, "the player is told the save could not be read");
+            Assert.IsTrue(File.Exists(_path + ".corrupt"), "the unreadable save is kept");
+        }
+
+        [Test]
+        public void SaveFromTheOldFolder_IsCarriedOverOnce()
+        {
+            string old = _path + ".legacy";
+            try
+            {
+                Assert.IsTrue(SaveSystem.TryBuyCar("SGT_Zuma", 10000));
+                File.Copy(_path, old, true);
+                foreach (string f in new[] { _path, _path + ".bak" }) if (File.Exists(f)) File.Delete(f);
+                SaveSystem.LegacyPathOverride = old;
+                SaveSystem.Load();
+                Assert.IsTrue(SaveSystem.Owns("SGT_Zuma"), "old progress carried over");
+                Assert.IsTrue(File.Exists(old), "the old file is kept");
+
+                Assert.IsTrue(SaveSystem.ResetProgress());
+                SaveSystem.Load();
+                Assert.IsFalse(SaveSystem.Owns("SGT_Zuma"), "never overwrites a newer save");
+            }
+            finally
+            {
+                SaveSystem.LegacyPathOverride = null;
+                if (File.Exists(old)) File.Delete(old);
+            }
+        }
+
+        [Test]
+        public void CorruptSaveFile_IsRecoveredFromTheBackup()
+        {
+            Assert.IsTrue(SaveSystem.TryBuyCar("SGT_Zuma", 10000));   // first save: no backup yet
+            Assert.IsTrue(SaveSystem.TryBuyUpgrade("SGT_Zuma", 0));    // second save keeps the first as .bak
+            Assert.IsTrue(File.Exists(_path + ".bak"));
+            File.WriteAllText(_path, "{ not json");
+            UnityEngine.TestTools.LogAssert.ignoreFailingMessages = true;
+            SaveSystem.Load();
+            UnityEngine.TestTools.LogAssert.ignoreFailingMessages = false;
+            Assert.IsFalse(SaveSystem.LoadFailed);
+            Assert.IsTrue(SaveSystem.Owns("SGT_Zuma"), "progress from the backup");
+            Assert.AreEqual(5000, SaveSystem.Data.credits);
+        }
+
+        [Test]
+        public void FailedSave_UndoesThePurchase()
+        {
+            // A save path inside a folder that is really a file cannot be written.
+            string blocker = _path + ".blocker";
+            File.WriteAllText(blocker, "");
+            SaveSystem.PathOverride = Path.Combine(blocker, "save.json");
+            try
+            {
+                SaveSystem.Load();
+                int credits = SaveSystem.Data.credits;
+                string failure = null;
+                System.Action<string> onFail = m => failure = m;
+                SaveSystem.SaveFailed += onFail;
+                UnityEngine.TestTools.LogAssert.ignoreFailingMessages = true;
+                bool bought = SaveSystem.TryBuyCar("SGT_Zuma", 10000);
+                bool upgraded = SaveSystem.TryBuyUpgrade("SGT_Vanguard", 0);
+                UnityEngine.TestTools.LogAssert.ignoreFailingMessages = false;
+                SaveSystem.SaveFailed -= onFail;
+                Assert.IsFalse(bought);
+                Assert.IsFalse(upgraded);
+                Assert.IsFalse(SaveSystem.Owns("SGT_Zuma"));
+                Assert.AreEqual(0, SaveSystem.UpgradesFor("SGT_Vanguard").engine);
+                Assert.AreEqual(credits, SaveSystem.Data.credits, "credits given back");
+                Assert.IsNotNull(failure, "the menu is told");
+            }
+            finally
+            {
+                SaveSystem.PathOverride = _path;
+                File.Delete(blocker);
+            }
         }
     }
 }

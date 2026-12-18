@@ -1,10 +1,12 @@
 using System.Collections;
 using NUnit.Framework;
+using SommyartGT.Core;
 using SommyartGT.Racing;
 using SommyartGT.UI;
 using SommyartGT.Vehicles;
 using UnityEngine;
 using UnityEngine.EventSystems;
+using UnityEngine.InputSystem;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
 
@@ -13,9 +15,13 @@ namespace SommyartGT.Tests.PlayMode
     /// <summary>Holds the on-screen buttons (as a finger would) and checks the car responds.</summary>
     public class TouchControlsTests
     {
+        private bool _savedTilt;
+
         [UnitySetUp]
         public IEnumerator Setup()
         {
+            _savedTilt = GameSettings.TouchSteerTilt;
+            GameSettings.TouchSteerTilt = false;
             TouchControls.ForceShow = true;
             RaceSession.Mode = RaceMode.Practice;
             RaceSession.Opponents = 0;
@@ -28,6 +34,7 @@ namespace SommyartGT.Tests.PlayMode
         public IEnumerator TearDown()
         {
             TouchControls.ForceShow = false;
+            GameSettings.TouchSteerTilt = _savedTilt;
             yield return TestScenes.Clear();
         }
 
@@ -78,6 +85,48 @@ namespace SommyartGT.Tests.PlayMode
             yield return null;
             Assert.IsTrue(race.Paused, "II pauses");
             race.TogglePause();
+        }
+
+        [Test]
+        public void StartHint_NamesTheOnScreenButtons()
+        {
+            if (Gamepad.all.Count > 0) Assert.Ignore("a connected gamepad gets the gamepad hint");
+            StringAssert.Contains("GO", ControlsGuide.StartHint(""));
+            StringAssert.Contains("< or >", ControlsGuide.StartHint(""));
+            GameSettings.TouchSteerTilt = true;
+            StringAssert.Contains("Tilt", ControlsGuide.StartHint(""));
+        }
+
+        [UnityTest]
+        public IEnumerator SwitchingToTiltAndBackMidRace_SwapsTheSteerButtons()
+        {
+            bool before = GameSettings.TouchSteerTilt;
+            Accelerometer sensor = InputSystem.AddDevice<Accelerometer>();
+            try
+            {
+                GameSettings.TouchSteerTilt = false;
+                yield return null;
+                GameObject right = Button(">");
+                Assert.IsTrue(right.activeInHierarchy, "buttons shown with button steering");
+
+                Hold(right, true);
+                GameSettings.TouchSteerTilt = true;
+                yield return null;
+                Assert.IsFalse(right.activeInHierarchy, "buttons hidden with tilt steering");
+                Assert.IsTrue(sensor.enabled, "tilt sensor on");
+
+                GameSettings.TouchSteerTilt = false;
+                yield return null;
+                Assert.IsTrue(right.activeInHierarchy, "buttons back");
+                yield return new WaitForSeconds(0.5f);
+                var input = (IVehicleInputSource)RaceManager.Current.Players[0].input;
+                Assert.AreEqual(0f, input.ReadInput().Steer, 0.01f, "a button hidden while held does not stick");
+            }
+            finally
+            {
+                GameSettings.TouchSteerTilt = before;
+                InputSystem.RemoveDevice(sensor);
+            }
         }
 
         [UnityTest]

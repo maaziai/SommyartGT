@@ -853,10 +853,26 @@ PrefabInstance:
       propertyPath: 'm_Materials.Array.data[0]'
       value: 
       objectReference: {fileID: 2100000, guid: be572ba956a642b4f883100df6b4aa35, type: 2}
+    - target: {fileID: 433764775806930823, guid: da8a44e609314294598b49db84a244bf, type: 3}
+      propertyPath: 'm_Materials.Array.data[1]'
+      value: 
+      objectReference: {fileID: 2100000, guid: 1382742a13577da4a8bddde97ae9be82, type: 2}
+    - target: {fileID: 433764775806930823, guid: da8a44e609314294598b49db84a244bf, type: 3}
+      propertyPath: 'm_Materials.Array.data[2]'
+      value: 
+      objectReference: {fileID: 2100000, guid: e863707675cf3cf46bcfe3d1e5930e21, type: 2}
     - target: {fileID: 723761048756741665, guid: da8a44e609314294598b49db84a244bf, type: 3}
       propertyPath: 'm_Materials.Array.data[0]'
       value: 
       objectReference: {fileID: 2100000, guid: cbcee43a2d6f05b4cabfe2ec63f2c3b3, type: 2}
+    - target: {fileID: 723761048756741665, guid: da8a44e609314294598b49db84a244bf, type: 3}
+      propertyPath: 'm_Materials.Array.data[1]'
+      value: 
+      objectReference: {fileID: 2100000, guid: e863707675cf3cf46bcfe3d1e5930e21, type: 2}
+    - target: {fileID: 723761048756741665, guid: da8a44e609314294598b49db84a244bf, type: 3}
+      propertyPath: 'm_Materials.Array.data[2]'
+      value: 
+      objectReference: {fileID: 2100000, guid: 1382742a13577da4a8bddde97ae9be82, type: 2}
     - target: {fileID: 937042470578801502, guid: da8a44e609314294598b49db84a244bf, type: 3}
       propertyPath: m_IsActive
       value: 0
@@ -941,6 +957,10 @@ PrefabInstance:
       propertyPath: 'm_Materials.Array.data[0]'
       value: 
       objectReference: {fileID: 2100000, guid: bc9dd2219f4fdb54082c2e2f0e92ebd9, type: 2}
+    - target: {fileID: 7712872141654939298, guid: da8a44e609314294598b49db84a244bf, type: 3}
+      propertyPath: 'm_Materials.Array.data[1]'
+      value: 
+      objectReference: {fileID: 2100000, guid: e863707675cf3cf46bcfe3d1e5930e21, type: 2}
     - target: {fileID: 7987965796933249719, guid: da8a44e609314294598b49db84a244bf, type: 3}
       propertyPath: 'm_Materials.Array.data[0]'
       value: 
@@ -1107,7 +1127,7 @@ LODGroup:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 4327339342513150369}
   serializedVersion: 3
-  m_LocalReferencePoint: {x: 0.00000029802322, y: 0.6279616, z: -0.01999998}
+  m_LocalReferencePoint: {x: 0, y: 0.6029616, z: -0.01999998}
   m_Size: 4.5099998
   m_FadeMode: 0
   m_AnimateCrossFading: 0

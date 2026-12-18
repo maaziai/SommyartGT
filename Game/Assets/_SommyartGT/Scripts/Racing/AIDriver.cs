@@ -24,6 +24,7 @@ namespace SommyartGT.Racing
         private int _hint = -1;
         private float _avoid;                 // extra lateral offset to pass, smoothed
         private float _reverseTimer, _stuckTimer;
+        private float _lastRead = -1f;
 
         public static float SkillFor(AiDifficulty d) => d switch
         {
@@ -38,6 +39,10 @@ namespace SommyartGT.Racing
         {
             var s = new VehicleInputState();
             if (track == null || _car.Body == null) return s;
+            // Real time since the last read, so timers run at the same speed at any frame rate
+            // (the car reads its input once per rendered frame, not per physics step).
+            float dt = _lastRead < 0f ? 0f : Mathf.Clamp(Time.time - _lastRead, 0f, 0.1f);
+            _lastRead = Time.time;
 
             float speed = Mathf.Max(0f, _car.ForwardSpeed);
             float here = track.Project(transform.position, ref _hint, out float lateral);
@@ -51,7 +56,7 @@ namespace SommyartGT.Racing
                 float side = Vector3.Dot(hit.point - transform.position, transform.right);
                 wantAvoid = side > 0f ? -3.2f : 3.2f;
             }
-            _avoid = Mathf.MoveTowards(_avoid, wantAvoid, Time.fixedDeltaTime * 3f);
+            _avoid = Mathf.MoveTowards(_avoid, wantAvoid, dt * 3f);
             float targetLateral = Mathf.Clamp(laneOffset + _avoid, -maxLaneOffset, maxLaneOffset);
 
             // Steering: pure pursuit on a look-ahead point.
@@ -101,11 +106,11 @@ namespace SommyartGT.Racing
 
             // Unstick: if stopped against something, reverse briefly with opposite lock.
             bool stuck = speed < 1.5f && _car.inputEnabled && Time.timeSinceLevelLoad > 8f;
-            _stuckTimer = stuck ? _stuckTimer + Time.fixedDeltaTime : 0f;
+            _stuckTimer = stuck ? _stuckTimer + dt : 0f;
             if (_stuckTimer > 1.5f) _reverseTimer = 1.6f;
             if (_reverseTimer > 0f)
             {
-                _reverseTimer -= Time.fixedDeltaTime;
+                _reverseTimer -= dt;
                 s.Throttle = 0f;
                 s.Brake = 1f;            // held brake at a stop engages reverse
                 s.Steer = -s.Steer;
