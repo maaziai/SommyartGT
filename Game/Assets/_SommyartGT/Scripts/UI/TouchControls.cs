@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using SommyartGT.Core;
 using SommyartGT.Racing;
 using SommyartGT.Vehicles;
@@ -39,6 +39,8 @@ namespace SommyartGT.UI
 
             public void OnPointerUp(PointerEventData e) => Release();
             public void OnPointerExit(PointerEventData e) => Release();
+
+            private void OnDisable() => Release();   // hidden while held: no pointer-up will come
 
             private void Release()
             {
@@ -81,13 +83,23 @@ namespace SommyartGT.UI
             view.input.TouchOverlay = this;
             cam.Pressed = view.rig.Next;
             pause.Pressed = race.TogglePause;
-            bool tilt = GameSettings.TouchSteerTilt && Accelerometer.current != null;
-            if (tilt)
-            {
-                InputSystem.EnableDevice(Accelerometer.current);
-                _left.gameObject.SetActive(false);
-                _right.gameObject.SetActive(false);
-            }
+            ApplySteerMode();
+        }
+
+        private static bool TiltActive => GameSettings.TouchSteerTilt && Accelerometer.current != null;
+
+        // Checked every frame: the pause menu can switch between tilt and buttons mid-race.
+        private void Update()
+        {
+            if (_left != null && _left.gameObject.activeSelf == TiltActive) ApplySteerMode();
+        }
+
+        private void ApplySteerMode()
+        {
+            bool tilt = TiltActive;
+            if (tilt) InputSystem.EnableDevice(Accelerometer.current);
+            _left.gameObject.SetActive(!tilt);
+            _right.gameObject.SetActive(!tilt);
         }
 
         private static HoldButton Make(Transform parent, string label, Vector2 anchor, Vector2 position, Vector2 size, Color colour)
@@ -104,7 +116,7 @@ namespace SommyartGT.UI
             var s = new VehicleInputState();
             if (_throttle == null) return s;
             float target;
-            if (GameSettings.TouchSteerTilt && Accelerometer.current != null)
+            if (TiltActive)
             {
                 // Landscape phone: tilting left/right shows up on the accelerometer's x axis.
                 target = Mathf.Clamp(Accelerometer.current.acceleration.ReadValue().x * 2.2f, -1f, 1f);

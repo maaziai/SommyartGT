@@ -63,7 +63,7 @@ namespace SommyartGT.EditorTools
             string exe = System.IO.Path.GetFullPath(System.IO.Path.Combine(Application.dataPath, "..", "..", "Build", "Windows", "SommyartGT.exe"));
             var report = UnityEditor.BuildPipeline.BuildPlayer(new UnityEditor.BuildPlayerOptions
             {
-                scenes = System.Array.ConvertAll(EditorBuildSettings.scenes, s => s.path),
+                scenes = EditorBuildSettingsScene.GetActiveSceneList(EditorBuildSettings.scenes),
                 locationPathName = exe,
                 target = BuildTarget.StandaloneWindows64,
                 options = UnityEditor.BuildOptions.None

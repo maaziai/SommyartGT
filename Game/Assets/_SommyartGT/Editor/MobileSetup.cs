@@ -44,7 +44,7 @@ namespace SommyartGT.EditorTools
             EditorUserBuildSettings.buildAppBundle = false;
             var options = new BuildPlayerOptions
             {
-                scenes = System.Array.ConvertAll(EditorBuildSettings.scenes, s => s.path),
+                scenes = EditorBuildSettingsScene.GetActiveSceneList(EditorBuildSettings.scenes),
                 locationPathName = ApkPath,
                 target = BuildTarget.Android,
                 options = BuildOptions.None
