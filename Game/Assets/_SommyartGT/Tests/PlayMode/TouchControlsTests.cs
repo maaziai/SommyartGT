@@ -1,0 +1,94 @@
+using System.Collections;
+using NUnit.Framework;
+using SommyartGT.Racing;
+using SommyartGT.UI;
+using SommyartGT.Vehicles;
+using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.SceneManagement;
+using UnityEngine.TestTools;
+
+namespace SommyartGT.Tests.PlayMode
+{
+    /// <summary>Holds the on-screen buttons (as a finger would) and checks the car responds.</summary>
+    public class TouchControlsTests
+    {
+        [UnitySetUp]
+        public IEnumerator Setup()
+        {
+            TouchControls.ForceShow = true;
+            RaceSession.Mode = RaceMode.Practice;
+            RaceSession.Opponents = 0;
+            RaceSession.ResetPlayers(1);
+            yield return SceneManager.LoadSceneAsync("Track_LagosGrandExpressway");
+            yield return null;
+        }
+
+        [UnityTearDown]
+        public IEnumerator TearDown()
+        {
+            TouchControls.ForceShow = false;
+            yield return TestScenes.Clear();
+        }
+
+        private static GameObject Button(string label)
+        {
+            TouchControls touch = Object.FindAnyObjectByType<TouchControls>();
+            Assert.IsNotNull(touch, "touch controls shown");
+            foreach (Transform t in touch.GetComponentsInChildren<Transform>())
+                if (t.name == label) return t.gameObject;
+            Assert.Fail($"no touch button {label}");
+            return null;
+        }
+
+        private static void Hold(GameObject button, bool down)
+        {
+            var e = new PointerEventData(EventSystem.current);
+            if (down) ExecuteEvents.Execute(button, e, ExecuteEvents.pointerDownHandler);
+            else ExecuteEvents.Execute(button, e, ExecuteEvents.pointerUpHandler);
+        }
+
+        [UnityTest]
+        public IEnumerator HoldingGoAndRight_DrivesAndSteersTheCar()
+        {
+            RaceManager race = RaceManager.Current;
+            yield return new WaitUntil(() => race.Phase == RacePhase.Racing);
+            VehicleController car = race.Players[0].racer.Car;
+            var input = (IVehicleInputSource)race.Players[0].input;
+
+            Hold(Button("GO"), true);
+            Hold(Button(">"), true);
+            yield return new WaitForSeconds(2f);
+            VehicleInputState s = input.ReadInput();
+            Assert.AreEqual(1f, s.Throttle, 0.01f, "GO is full throttle");
+            Assert.Greater(s.Steer, 0.9f, "> steers right");
+            Assert.Greater(car.SpeedKmh, 20f, "the car moves");
+            Debug.Log($"Touch drive: {car.SpeedKmh:0} km/h after 2 s, steer {s.Steer:0.00}");
+
+            Hold(Button("GO"), false);
+            Hold(Button(">"), false);
+            Hold(Button("BRAKE"), true);
+            yield return null;
+            s = input.ReadInput();
+            Assert.AreEqual(0f, s.Throttle, 0.01f);
+            Assert.AreEqual(1f, s.Brake, 0.01f, "BRAKE brakes");
+            Hold(Button("BRAKE"), false);
+
+            Hold(Button("II"), true);
+            yield return null;
+            Assert.IsTrue(race.Paused, "II pauses");
+            race.TogglePause();
+        }
+
+        [UnityTest]
+        public IEnumerator NotShown_OnADesktopWithoutForceShow()
+        {
+            TouchControls.ForceShow = false;
+            yield return SceneManager.LoadSceneAsync("Track_LagosGrandExpressway");
+            yield return null;
+            yield return null;
+            if (!TouchControls.ShouldShow)
+                Assert.IsNull(Object.FindAnyObjectByType<TouchControls>(), "no touch buttons on a PC with a mouse");
+        }
+    }
+}

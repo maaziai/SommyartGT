@@ -46,6 +46,13 @@ namespace SommyartGT.EditorTools
             Report(FrontendBuilder.Build());
         });
 
+        public static void BuildAndroid() => Run("BuildAndroid", () =>
+        {
+            AssetDatabase.Refresh();
+            Report(TrackBuilder.Build());
+            Report(MobileSetup.BuildApk());
+        });
+
         public static void TrackShots() => Run("TrackShots", () => Debug.Log(SceneShots.Track()));
 
         /// <summary>Logs a builder's summary and fails the task if it reports a problem.</summary>

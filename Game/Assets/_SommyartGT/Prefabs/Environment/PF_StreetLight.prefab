@@ -31,8 +31,8 @@ Transform:
   m_ConstrainProportionsScale: 0
   m_Children:
   - {fileID: 5488163234571902491}
-  - {fileID: 5035475201823016531}
   - {fileID: 8307589569701113327}
+  - {fileID: 8649151459777757771}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!114 &8799723220096525287
@@ -161,7 +161,7 @@ BoxCollider:
   serializedVersion: 3
   m_Size: {x: 0.5, y: 10, z: 0.5}
   m_Center: {x: 0, y: 5, z: 0}
---- !u!1 &3453066368380581510
+--- !u!1 &7917279460345733640
 GameObject:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -169,8 +169,8 @@ GameObject:
   m_PrefabAsset: {fileID: 0}
   serializedVersion: 6
   m_Component:
-  - component: {fileID: 5035475201823016531}
-  - component: {fileID: 2802824970365642793}
+  - component: {fileID: 8307589569701113327}
+  - component: {fileID: 3032940688534043412}
   m_Layer: 0
   m_Name: Lamp
   m_TagString: Untagged
@@ -178,13 +178,13 @@ GameObject:
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
---- !u!4 &5035475201823016531
+--- !u!4 &8307589569701113327
 Transform:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 3453066368380581510}
+  m_GameObject: {fileID: 7917279460345733640}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 1.8, y: 9.6, z: 0}
@@ -193,13 +193,13 @@ Transform:
   m_Children: []
   m_Father: {fileID: 8832320454233818782}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!108 &2802824970365642793
+--- !u!108 &3032940688534043412
 Light:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 3453066368380581510}
+  m_GameObject: {fileID: 7917279460345733640}
   m_Enabled: 1
   serializedVersion: 13
   m_Type: 2
@@ -258,7 +258,7 @@ Light:
   m_LightUnit: 1
   m_LuxAtDistance: 1
   m_EnableSpotReflector: 1
---- !u!1 &7917279460345733640
+--- !u!1 &8153631954228289218
 GameObject:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -266,8 +266,8 @@ GameObject:
   m_PrefabAsset: {fileID: 0}
   serializedVersion: 6
   m_Component:
-  - component: {fileID: 8307589569701113327}
-  - component: {fileID: 3032940688534043412}
+  - component: {fileID: 8649151459777757771}
+  - component: {fileID: 4456529866645189690}
   m_Layer: 0
   m_Name: Lamp
   m_TagString: Untagged
@@ -275,13 +275,13 @@ GameObject:
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
---- !u!4 &8307589569701113327
+--- !u!4 &8649151459777757771
 Transform:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 7917279460345733640}
+  m_GameObject: {fileID: 8153631954228289218}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: -1.8, y: 9.6, z: 0}
@@ -290,13 +290,13 @@ Transform:
   m_Children: []
   m_Father: {fileID: 8832320454233818782}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!108 &3032940688534043412
+--- !u!108 &4456529866645189690
 Light:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 7917279460345733640}
+  m_GameObject: {fileID: 8153631954228289218}
   m_Enabled: 1
   serializedVersion: 13
   m_Type: 2
