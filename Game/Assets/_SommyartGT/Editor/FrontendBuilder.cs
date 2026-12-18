@@ -1,4 +1,5 @@
-using System.IO;
+﻿using System.IO;
+using SommyartGT.Audio;
 using SommyartGT.Core;
 using SommyartGT.UI;
 using UnityEditor;
@@ -69,6 +70,7 @@ namespace SommyartGT.EditorTools
             cam.backgroundColor = new Color(0.03f, 0.03f, 0.04f);
 
             var menu = new GameObject("MainMenu").AddComponent<MainMenu>();
+            menu.gameObject.AddComponent<MenuAudio>();
             menu.showroom = showroom;
             menu.logo = logo;
             menu.keyArt = keyArt;
