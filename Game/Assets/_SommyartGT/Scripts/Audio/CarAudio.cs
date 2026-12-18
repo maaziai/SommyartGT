@@ -1,4 +1,4 @@
-﻿using SommyartGT.Core;
+using SommyartGT.Core;
 using SommyartGT.Vehicles;
 using UnityEngine;
 
@@ -30,6 +30,7 @@ namespace SommyartGT.Audio
             _scrape = Loop("Scrape", SynthBank.Scrape);
             _oneShot = Loop("Impacts", null);
             _oneShot.loop = false;
+            _oneShot.volume = 1f;   // PlayOneShot scales by this; the loops above start at 0 and are driven every frame
             _car.Impact += OnImpact;
         }
 
