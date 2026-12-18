@@ -15,9 +15,13 @@ namespace SommyartGT.Tests.PlayMode
     /// <summary>Holds the on-screen buttons (as a finger would) and checks the car responds.</summary>
     public class TouchControlsTests
     {
+        private bool _savedTilt;
+
         [UnitySetUp]
         public IEnumerator Setup()
         {
+            _savedTilt = GameSettings.TouchSteerTilt;
+            GameSettings.TouchSteerTilt = false;
             TouchControls.ForceShow = true;
             RaceSession.Mode = RaceMode.Practice;
             RaceSession.Opponents = 0;
@@ -30,6 +34,7 @@ namespace SommyartGT.Tests.PlayMode
         public IEnumerator TearDown()
         {
             TouchControls.ForceShow = false;
+            GameSettings.TouchSteerTilt = _savedTilt;
             yield return TestScenes.Clear();
         }
 

@@ -88,6 +88,31 @@ namespace SommyartGT.Tests.EditMode
         }
 
         [Test]
+        public void SaveFromTheOldFolder_IsCarriedOverOnce()
+        {
+            string old = _path + ".legacy";
+            try
+            {
+                Assert.IsTrue(SaveSystem.TryBuyCar("SGT_Zuma", 10000));
+                File.Copy(_path, old, true);
+                foreach (string f in new[] { _path, _path + ".bak" }) if (File.Exists(f)) File.Delete(f);
+                SaveSystem.LegacyPathOverride = old;
+                SaveSystem.Load();
+                Assert.IsTrue(SaveSystem.Owns("SGT_Zuma"), "old progress carried over");
+                Assert.IsTrue(File.Exists(old), "the old file is kept");
+
+                Assert.IsTrue(SaveSystem.ResetProgress());
+                SaveSystem.Load();
+                Assert.IsFalse(SaveSystem.Owns("SGT_Zuma"), "never overwrites a newer save");
+            }
+            finally
+            {
+                SaveSystem.LegacyPathOverride = null;
+                if (File.Exists(old)) File.Delete(old);
+            }
+        }
+
+        [Test]
         public void CorruptSaveFile_IsRecoveredFromTheBackup()
         {
             Assert.IsTrue(SaveSystem.TryBuyCar("SGT_Zuma", 10000));   // first save: no backup yet

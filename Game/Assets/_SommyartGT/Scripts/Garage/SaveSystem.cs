@@ -57,6 +57,33 @@ namespace SommyartGT.Garage
 
         public static string FilePath => PathOverride ?? Path.Combine(Application.persistentDataPath, "sommyartgt_save.json");
 
+        /// <summary>Overrides the old save location (tests).</summary>
+        public static string LegacyPathOverride;
+
+        // On PC the folder is LocalLow/<company>/<product>; early builds used Unity's placeholder company name.
+        private static string LegacyPath
+        {
+            get
+            {
+                if (PathOverride != null || LegacyPathOverride != null) return LegacyPathOverride;
+                string root = Path.GetDirectoryName(Path.GetDirectoryName(Application.persistentDataPath));
+                return root == null ? null : Path.Combine(root, "DefaultCompany", Application.productName, "sommyartgt_save.json");
+            }
+        }
+
+        private static void CopyLegacySave()
+        {
+            string old = LegacyPath;
+            if (old == null || File.Exists(FilePath) || File.Exists(BackupPath) || !File.Exists(old)) return;
+            try
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(FilePath));
+                File.Copy(old, FilePath);
+                Debug.Log("Progress from an earlier build was carried over.");
+            }
+            catch (Exception e) { Debug.LogWarning($"Could not carry over the earlier save: {e.Message}"); }
+        }
+
         public static SaveData Data
         {
             get
@@ -78,6 +105,7 @@ namespace SommyartGT.Garage
         public static void Load()
         {
             LoadFailed = false;
+            CopyLegacySave();
             _data = TryRead(FilePath, out bool mainBroken);
             if (_data == null && File.Exists(BackupPath))
             {
