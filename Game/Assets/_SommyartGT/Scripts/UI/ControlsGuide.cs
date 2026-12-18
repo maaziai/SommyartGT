@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using SommyartGT.Controls;
+using SommyartGT.Core;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.UI;
@@ -65,6 +66,7 @@ namespace SommyartGT.UI
         /// </summary>
         public static string StartHint(string scheme)
         {
+            if (string.IsNullOrEmpty(scheme) && Gamepad.all.Count == 0 && TouchControls.ShouldShow) return TouchHint;
             if (string.IsNullOrEmpty(scheme)) scheme = Gamepad.all.Count > 0 ? "Gamepad" : "Keyboard";
             if (scheme == "Gamepad") return "R2 accelerate    L2 brake    Left stick steer    START pause";
             var controls = new SommyartGTControls();
@@ -76,6 +78,9 @@ namespace SommyartGT.UI
             controls.Dispose();
             return hint;
         }
+
+        private static string TouchHint => (GameSettings.TouchSteerTilt ? "Tilt to steer" : "Hold < or > to steer") + "    Hold GO to accelerate    BRAKE to slow down    II pause";
+
         /// <summary>Builds the full-screen guide. It starts hidden; call SetActive(true) to show it.</summary>
         public static RectTransform Build(Transform parent, Action onBack)
         {
@@ -98,7 +103,8 @@ namespace SommyartGT.UI
             controls.Dispose();
 
             Text note = UIKit.Label("Note", box.transform,
-                "Two players: each player uses a gamepad, or player 2 uses the second set of keys. Keyboard keys can be changed in Settings.",
+                TouchControls.ShouldShow ? "On screen: " + TouchHint + ". Choose tilt or buttons in Settings."
+                    : "Two players: each player uses a gamepad, or player 2 uses the second set of keys. Keyboard keys can be changed in Settings.",
                 22, TextAnchor.MiddleLeft, Brand.Dim);
             note.rectTransform.Place(Vector2.zero, new Vector2(1f, 0f), new Vector2(48f, 110f), new Vector2(-48f, 170f));
 

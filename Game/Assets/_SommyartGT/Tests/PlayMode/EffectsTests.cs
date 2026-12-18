@@ -68,12 +68,44 @@ namespace SommyartGT.Tests.PlayMode
             car.Body.linearVelocity = car.transform.forward * 22f;
             float end = Time.time + 2f;
             while (Time.time < end && fx.SparkBursts == 0) yield return null;
-            float shake = CameraShake.Amount;
+            float shake = fx.Shake;
             Debug.Log($"Sparks bursts {fx.SparkBursts}, camera shake {shake:0.00}");
             Assert.Greater(fx.SparkBursts, 0, "sparks on impact");
             Assert.Greater(shake, 0.05f, "camera shakes for the player's own crash");
             yield return new WaitForSeconds(1.5f);
-            Assert.Less(CameraShake.Amount, 0.01f, "shake dies away");
+            Assert.Less(fx.Shake, 0.01f, "shake dies away");
+        }
+
+        [UnityTest]
+        public IEnumerator SplitScreen_OnlyTheCrashingPlayersViewShakes()
+        {
+            RaceSession.Mode = RaceMode.Multiplayer;
+            RaceSession.ResetPlayers(2);
+            yield return SceneManager.LoadSceneAsync("Track_LagosGrandExpressway");
+            yield return null;
+            RaceManager race = RaceManager.Current;
+            yield return new WaitUntil(() => race.Phase == RacePhase.Racing);
+            Assert.AreEqual(2, race.Players.Count);
+            VehicleController car = race.Players[1].racer.Car;
+            var first = race.Players[0].racer.GetComponent<CarEffects>();
+            var second = car.GetComponent<CarEffects>();
+
+            // Player 2 alone, high above the grid, into a wall.
+            yield return new WaitForFixedUpdate();
+            Vector3 up = car.transform.position + Vector3.up * 60f;
+            var wall = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            wall.transform.SetPositionAndRotation(up + car.transform.forward * 7f, car.transform.rotation);
+            wall.transform.localScale = new Vector3(12f, 12f, 1f);
+            car.Body.position = up;
+            car.Body.linearVelocity = car.transform.forward * 22f;
+            float end = Time.time + 2f, firstShake = 0f;
+            while (Time.time < end && second.Shake < 0.05f)
+            {
+                firstShake = Mathf.Max(firstShake, first.Shake);
+                yield return null;
+            }
+            Assert.Greater(second.Shake, 0.05f, "player 2 feels the crash");
+            Assert.Less(Mathf.Max(firstShake, first.Shake), 0.01f, "player 1 does not");
         }
     }
 }

@@ -87,6 +87,16 @@ namespace SommyartGT.Tests.PlayMode
             race.TogglePause();
         }
 
+        [Test]
+        public void StartHint_NamesTheOnScreenButtons()
+        {
+            if (Gamepad.all.Count > 0) Assert.Ignore("a connected gamepad gets the gamepad hint");
+            StringAssert.Contains("GO", ControlsGuide.StartHint(""));
+            StringAssert.Contains("< or >", ControlsGuide.StartHint(""));
+            GameSettings.TouchSteerTilt = true;
+            StringAssert.Contains("Tilt", ControlsGuide.StartHint(""));
+        }
+
         [UnityTest]
         public IEnumerator SwitchingToTiltAndBackMidRace_SwapsTheSteerButtons()
         {

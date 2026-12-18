@@ -1,4 +1,4 @@
-﻿using SommyartGT.Vehicles;
+using SommyartGT.Vehicles;
 using Unity.Cinemachine;
 using UnityEngine;
 
@@ -27,13 +27,10 @@ namespace SommyartGT.Cameras
         /// Creates the cameras. <paramref name="channel"/> 0 is Cinemachine's default channel;
         /// 1 and 2 are used for split-screen players.
         /// </summary>
-        private int channelIndex;
-
         public void Setup(VehicleController target, Camera outputCamera, int channel, View startView = View.Chase)
         {
             _target = target;
             OutputCamera = outputCamera;
-            channelIndex = channel;
             var outputChannel = channel <= 0 ? OutputChannels.Default : (OutputChannels)(1 << channel);
 
             var brain = outputCamera.GetComponent<CinemachineBrain>();
@@ -103,7 +100,7 @@ namespace SommyartGT.Cameras
             var go = new GameObject("CM " + name);
             go.transform.SetParent(transform, false);
             var cam = go.AddComponent<CinemachineCamera>();
-            go.AddComponent<CameraShakeExtension>();
+            go.AddComponent<CameraShakeExtension>().source = _target.GetComponent<CarEffects>();
             cam.OutputChannel = channel;
             cam.Lens.FieldOfView = baseFov;
             cam.Lens.NearClipPlane = 0.05f;
@@ -126,7 +123,6 @@ namespace SommyartGT.Cameras
         private void LateUpdate()
         {
             if (_target == null) return;
-            if (channelIndex <= 0) CameraShake.Decay(Time.deltaTime);   // one rig decays the shared shake
             CinemachineCamera active = _cams[(int)CurrentView];
             if (active == null) return;
             float speed = _target.Body != null ? _target.Body.linearVelocity.magnitude : 0f;

@@ -1,4 +1,4 @@
-﻿using SommyartGT.Core;
+using SommyartGT.Core;
 using UnityEngine;
 
 namespace SommyartGT.Vehicles
@@ -28,6 +28,9 @@ namespace SommyartGT.Vehicles
 
         /// <summary>Sparks emitted so far.</summary>
         public int SparkBursts { get; private set; }
+
+        /// <summary>Camera shake from this car's own crashes (0 to 1), so split-screen players do not shake each other.</summary>
+        public float Shake { get; private set; }
         private readonly Vector3[] _lastPos = new Vector3[4];
         private readonly bool[] _wasSkidding = new bool[4];
         private static Material _skidMaterial, _particleMaterial;
@@ -145,7 +148,7 @@ namespace SommyartGT.Vehicles
             _sparks.transform.position = point;
             _sparks.Emit(Mathf.Clamp((int)(deltaV * 4f), 6, 60));
             SparkBursts++;
-            if (shakesCamera && GameSettings.CameraShake) CameraShake.Kick(Mathf.Clamp01(deltaV / 15f));
+            if (shakesCamera && GameSettings.CameraShake) Shake = Mathf.Max(Shake, Mathf.Clamp01(deltaV / 15f));
         }
 
         // --- Skid marks -----------------------------------------------------------------
@@ -182,6 +185,7 @@ namespace SommyartGT.Vehicles
 
         private void LateUpdate()
         {
+            Shake = Mathf.MoveTowards(Shake, 0f, Time.deltaTime * 2.5f);
             bool changed = false;
             float speed = _car.SpeedKmh;
             float smokeAmount = 0f;
@@ -231,13 +235,5 @@ namespace SommyartGT.Vehicles
             _next = (_next + 1) % maxSkidQuads;
             SkidSegments++;
         }
-    }
-
-    /// <summary>Small camera shake on impacts, applied by the camera rig.</summary>
-    public static class CameraShake
-    {
-        public static float Amount { get; private set; }
-        public static void Kick(float strength) => Amount = Mathf.Max(Amount, strength);
-        public static void Decay(float dt) => Amount = Mathf.MoveTowards(Amount, 0f, dt * 2.5f);
     }
 }
