@@ -81,7 +81,7 @@ MonoBehaviour:
   forceAppPoint: 0.15
   forwardGrip: 1.5
   sidewaysGrip: 1.62
-  handbrakeGripFactor: 0.45
+  handbrakeGripFactor: 0.75
   absDefault: 1
   tractionControlDefault: 1
   stabilityControlDefault: 1

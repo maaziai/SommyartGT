@@ -78,7 +78,7 @@ namespace SommyartGT.Vehicles
         [Header("Tyres")]
         public float forwardGrip = 1.55f;
         public float sidewaysGrip = 1.70f;
-        [Range(0.2f, 1f), Tooltip("Rear sideways grip while the handbrake is held")] public float handbrakeGripFactor = 0.45f;
+        [Range(0.2f, 1f), Tooltip("Rear sideways grip while the handbrake is held")] public float handbrakeGripFactor = 0.75f;
 
         [Header("Assists (defaults; players can change them in Settings)")]
         public bool absDefault = true;

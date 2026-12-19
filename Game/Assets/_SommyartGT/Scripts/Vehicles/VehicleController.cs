@@ -64,12 +64,18 @@ namespace SommyartGT.Vehicles
         public bool AbsActive { get; private set; }
         public bool TcsActive { get; private set; }
         public bool EscActive { get; private set; }
+        /// <summary>True from the handbrake flick until the car has straightened up again.</summary>
+        public bool Drifting { get; private set; }
+        /// <summary>Degrees the nose points away from the direction of travel, positive to the right.</summary>
+        public float DriftAngle { get; private set; }
         public readonly WheelTelemetry[] Telemetry = new WheelTelemetry[4];
 
         private VehicleInputState _input;
         private bool _shiftUpLatched, _shiftDownLatched;
         private float _tcsFactor = 1f;
         private float _rearGripFactor = 1f;
+        private Vector3 _lastCourse;
+        private float _courseRate;      // how fast the direction of travel turns, rad/s, smoothed
         private float _wheelbase = 2.6f, _track = 1.6f;
         private Quaternion _steeringWheelRest;
         private bool _configured;
@@ -342,7 +348,13 @@ namespace SommyartGT.Vehicles
                     absWorking = true;
                 }
                 if (IsDriven(i)) torque += engineBrake;
-                if (!front && HandbrakeOn) torque += spec.handbrakeTorque;
+                if (!front && HandbrakeOn)
+                {
+                    // On the move the handbrake drags the rear tyres without locking them: a locked tyre
+                    // has no sideways grip left, and the tail swings round until the car slides backwards.
+                    bool locking = inputEnabled && Mathf.Abs(ForwardSpeed) > 4f && Mathf.Abs(Telemetry[i].ForwardSlip) > 0.2f;
+                    torque += locking ? 0f : spec.handbrakeTorque * (inputEnabled && Mathf.Abs(ForwardSpeed) > 4f ? 0.25f : 1f);
+                }
                 // Hold a stopped car still when no pedal is pressed so it does not creep.
                 if (brakePedal < 0.01f && Throttle < 0.01f && Mathf.Abs(ForwardSpeed) < 0.15f) torque += 300f;
                 wheels[i].brakeTorque = torque;
@@ -409,21 +421,58 @@ namespace SommyartGT.Vehicles
             Body.AddForceAtPosition(down * downforce * (1f - frontShare), rearAxle);
         }
 
+        private const float DriftMaxAngle = 30f, CornerMaxAngle = 7f;
+
+        /// <summary>
+        /// Keeps the nose at an angle the driver asked for. In a drift that angle follows the steering
+        /// (hold into the corner to slide, let go or counter-steer to straighten); in normal driving it
+        /// only steps in when the tail starts to slide. The tyres still bend the car's path.
+        /// </summary>
         private void ApplyStability(float dt, Vector3 localVelocity, float speed)
         {
             EscActive = false;
-            if (!stabilityControl || speed < 8f) return;
-            float slipAngle = Mathf.Atan2(localVelocity.x, Mathf.Abs(localVelocity.z)) * Mathf.Rad2Deg;
-            if (Mathf.Abs(slipAngle) < 9f || HandbrakeOn) return;
-            // Damp the yaw rate and pull the nose back toward the direction of travel.
-            Vector3 angular = Body.angularVelocity;
-            float yaw = Vector3.Dot(angular, transform.up);
-            float strength = Mathf.InverseLerp(9f, 30f, Mathf.Abs(slipAngle));
-            Body.AddTorque(-transform.up * yaw * Body.mass * 1.6f * strength, ForceMode.Force);
-            _tcsFactor = Mathf.Min(_tcsFactor, 1f - 0.5f * strength);
-            EscActive = true;
-        }
+            Vector3 course = Body.linearVelocity;
+            course.y = 0f;
+            if (speed > 4f && _lastCourse.sqrMagnitude > 1f)
+            {
+                float rate = Vector3.SignedAngle(_lastCourse, course, Vector3.up) * Mathf.Deg2Rad / dt;
+                _courseRate = Mathf.Lerp(_courseRate, Mathf.Clamp(rate, -2f, 2f), 0.2f);
+            }
+            else _courseRate = 0f;
+            _lastCourse = course;
 
+            int grounded = 0;
+            for (int i = 0; i < 4; i++) if (Telemetry[i].Grounded) grounded++;
+            DriftAngle = speed > 2f ? -Mathf.Atan2(localVelocity.x, localVelocity.z) * Mathf.Rad2Deg : 0f;
+            if (speed < 8f || grounded < 2 || Mathf.Abs(DriftAngle) > 110f) { Drifting = false; return; }
+
+            float steer = _input.Steer;
+            bool handbrake = _input.Handbrake && inputEnabled;
+            if (handbrake && Mathf.Abs(steer) > 0.2f) Drifting = true;
+            else if (!handbrake && Mathf.Abs(DriftAngle) < 6f && (Mathf.Abs(steer) < 0.2f || Throttle < 0.1f)) Drifting = false;
+            if (!Drifting && !stabilityControl) return;
+
+            float wanted;
+            if (Drifting)
+            {
+                float power = handbrake ? 1f : Mathf.Clamp01(_input.Throttle);
+                wanted = steer * Mathf.Lerp(CornerMaxAngle, DriftMaxAngle, power) * (stabilityControl ? 1f : 1.3f);
+            }
+            else
+            {
+                if (Mathf.Abs(DriftAngle) < CornerMaxAngle) return;
+                wanted = Mathf.Sign(DriftAngle) * CornerMaxAngle;
+                EscActive = Mathf.Abs(DriftAngle) > CornerMaxAngle + 3f;
+            }
+            float yaw = Vector3.Dot(Body.angularVelocity, transform.up);
+            float wantedYaw = _courseRate + Mathf.Clamp((wanted - DriftAngle) * Mathf.Deg2Rad * 4f, -2f, 2f);
+            float push = Mathf.Clamp((wantedYaw - yaw) * 8f, -14f, 14f);
+            Body.AddTorque(transform.up * push, ForceMode.Acceleration);
+
+            // Sliding tyres scrub speed; on the throttle the engine makes up part of it.
+            if (Drifting && !handbrake)
+                Body.AddForce(course.normalized * (_input.Throttle * 4f * Mathf.Clamp01(Mathf.Abs(DriftAngle) / DriftMaxAngle)), ForceMode.Acceleration);
+        }
         private void ApplyFriction()
         {
             float grip = Tuning.gripMultiplier * Mathf.Max(0.2f, surfaceGripMultiplier);
