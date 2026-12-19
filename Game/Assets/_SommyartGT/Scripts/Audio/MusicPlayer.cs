@@ -87,6 +87,7 @@ namespace SommyartGT.Audio
             // Swap sources: b fades out, a fades in with the new clip (or silence).
             (_a, _b) = (_b, _a);
             _a.clip = clip;
+            _a.loop = _cue != MusicCue.Victory;   // the sting must not start over while it fades out
             _a.volume = 0f;
             if (clip != null) _a.Play(); else _a.Stop();
             _fade = 0f;
@@ -98,7 +99,8 @@ namespace SommyartGT.Audio
         private void Update()
         {
             if (_a.clip != null && _cue != MusicCue.Victory && _a.time >= LoopPoint(_a.clip)) StartClip(_a.clip, LoopFadeSeconds);
-            else if (_cue == MusicCue.Victory && _a.clip != null && _a.time >= _a.clip.length - 1f) Play(MusicCue.Results);   // the sting plays once
+            else if (_cue == MusicCue.Victory && _a.clip != null
+                     && (_a.time >= _a.clip.length - 1f || (!_a.isPlaying && !AudioListener.pause))) Play(MusicCue.Results);   // the sting plays once
             _fade = Mathf.MoveTowards(_fade, 1f, Time.unscaledDeltaTime / _fadeSeconds);
             float v = GameSettings.MusicVolume * 0.8f;
             _a.volume = _a.clip != null ? v * _fade : 0f;

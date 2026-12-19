@@ -74,9 +74,20 @@ namespace SommyartGT.Tests.PlayMode
             player.Play(MusicCue.Victory);
             yield return new WaitForSecondsRealtime(0.3f);
             Assert.AreEqual("Victory", player.Current.clip.name);
-            player.Current.time = player.Current.clip.length - 0.9f;
+            AudioSource sting = player.Current;
+            Assert.IsFalse(sting.loop, "the sting does not loop");
+            sting.time = sting.clip.length - 0.9f;
             yield return new WaitForSecondsRealtime(0.4f);
             Assert.AreEqual("Garage", player.Current.clip.name, "the victory sting plays once, then calm results music");
+            Assert.IsTrue(player.Current.loop, "results music loops");
+            float end = Time.realtimeSinceStartup + 1.5f;
+            while (Time.realtimeSinceStartup < end)
+            {
+                Assert.IsFalse(sting.isPlaying && sting.time < 5f, "the sting never starts over while fading out");
+                yield return null;
+            }
+            player.Play(MusicCue.MainMenu);
+            Assert.IsTrue(player.Current.loop, "a reused source loops again");
             Object.Destroy(player.gameObject);
         }
 
