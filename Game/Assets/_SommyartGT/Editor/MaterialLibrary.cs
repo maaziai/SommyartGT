@@ -67,7 +67,9 @@ namespace SommyartGT.EditorTools
             {
                 mat.EnableKeyword("_EMISSION");
                 mat.SetColor("_EmissionColor", emission.Value);
-                mat.globalIlluminationFlags = MaterialGlobalIlluminationFlags.RealtimeEmissive;
+                // Without the direct flag URP switches the glow off again the next time it re-imports the material.
+                mat.globalIlluminationFlags = MaterialGlobalIlluminationFlags.RealtimeEmissive
+                                            | MaterialGlobalIlluminationFlags.RealtimeDirectEmission;
             }
 
             mat.enableInstancing = true;

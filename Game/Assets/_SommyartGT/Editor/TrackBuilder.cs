@@ -190,6 +190,15 @@ namespace SommyartGT.EditorTools
             var envGo = new GameObject("Environment");
             var weather = envGo.AddComponent<WeatherController>();
             weather.sun = sun;
+            weather.rainMaterial = RealTextures.Rain();
+            if (RealTextures.Available)
+            {
+                weather.skySunset = RealTextures.SkyFor("industrial_sunset_02_puresky_2k", "M_Sky_Sunset", 0.42f, out Vector3 low);
+                low.y = Mathf.Clamp(low.y, 0.22f, 0.32f);
+                weather.sunsetSun = Quaternion.LookRotation(-low.normalized).eulerAngles;
+                weather.skyOvercast = RealTextures.SkyFor("overcast_soil_puresky_1k", "M_Sky_Overcast", 0.95f, out _);
+                weather.skyNight = RealTextures.SkyFor("qwantani_night_puresky_1k", "M_Sky_Night", 0.09f, out _);
+            }
             weather.roadMaterial = mats["Road"];
             weather.shoulderMaterial = mats["Shoulder"];
             foreach (Transform t in track.GetComponentsInChildren<Transform>(true))
@@ -415,7 +424,7 @@ namespace SommyartGT.EditorTools
                 l.transform.SetParent(light.transform, false);
                 l.transform.localPosition = new Vector3(s, 9.6f, 0f);
                 l.type = LightType.Point;
-                l.range = 22f;
+                l.range = 30f;
                 l.intensity = 0f;
                 l.color = new Color(1f, 0.8f, 0.55f);
                 l.shadows = LightShadows.None;

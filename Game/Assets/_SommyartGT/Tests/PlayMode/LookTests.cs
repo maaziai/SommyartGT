@@ -2,6 +2,7 @@ using System.Collections;
 using System.IO;
 using NUnit.Framework;
 using SommyartGT.Core;
+using SommyartGT.Environment;
 using SommyartGT.Racing;
 using SommyartGT.UI;
 using SommyartGT.Vehicles;
@@ -34,6 +35,8 @@ namespace SommyartGT.Tests.PlayMode
         public IEnumerator TearDown()
         {
             TouchControls.ForceShow = false;
+            RaceSession.Weather = Weather.Dry;
+            RaceSession.TimeOfDay = TimeOfDay.Day;
             GameSettings.Quality = _quality;
             yield return TestScenes.Clear();
         }
@@ -49,6 +52,61 @@ namespace SommyartGT.Tests.PlayMode
         public IEnumerator Pc_HighPreset([Values("Track_LagosGrandExpressway", "Track_VictoriaIslandIkoyi")] string scene)
         {
             yield return Drive(scene, 2, "PC", 1600, 900);
+        }
+
+        /// <summary>Rain, sunset and night must stay drivable: the road ahead is visible and the sky suits the hour.</summary>
+        [UnityTest]
+        public IEnumerator Conditions_StayReadable([Values("Wet_Day", "Dry_Sunset", "Dry_Night", "Wet_Night")] string conditions)
+        {
+            TouchControls.ForceShow = true;
+            GameSettings.Quality = 0;
+            string[] part = conditions.Split('_');
+            RaceSession.Weather = (Weather)System.Enum.Parse(typeof(Weather), part[0]);
+            RaceSession.TimeOfDay = (TimeOfDay)System.Enum.Parse(typeof(TimeOfDay), part[1]);
+            yield return SceneManager.LoadSceneAsync("Track_LagosGrandExpressway");
+            RaceManager race = RaceManager.Current;
+            yield return new WaitUntil(() => race.Phase == RacePhase.Racing);
+            Press("GO", true);
+            yield return new WaitForSeconds(2.5f);
+            Texture2D shot = Shoot(race.Players[0].camera, 2000, 900, "Phone_" + conditions);
+            float road = Brightness(shot, 0.38f, 0.38f, 0.62f, 0.50f), sky = Brightness(shot, 0.40f, 0.70f, 0.60f, 0.80f);
+            Debug.Log($"LOOK {conditions}: road ahead {road:0.00}, sky {sky:0.00}");
+            Object.Destroy(shot);
+            Assert.Greater(road, part[1] == "Night" ? 0.06f : 0.15f, "the road ahead can be seen");
+            if (part[1] == "Night") Assert.Less(sky, 0.3f, "a night sky is dark");
+        }
+
+        /// <summary>Time to draw one frame and have it back, at each preset. For comparing versions on the same PC.</summary>
+        [UnityTest]
+        public IEnumerator DrawCost([Values(0, 1, 2)] int quality)
+        {
+            GameSettings.Quality = quality;
+            yield return SceneManager.LoadSceneAsync("Track_LagosGrandExpressway");
+            RaceManager race = RaceManager.Current;
+            yield return new WaitUntil(() => race.Phase == RacePhase.Racing);
+            yield return new WaitForSeconds(1f);
+            Camera cam = race.Players[0].camera;
+            var rt = new RenderTexture(1600, 720, 24, RenderTextureFormat.ARGB32);
+            var one = new Texture2D(1, 1, TextureFormat.RGB24, false);
+            RenderTexture before = cam.targetTexture;
+            cam.targetTexture = rt;
+            var ms = new System.Collections.Generic.List<double>();
+            for (int i = 0; i < 70; i++)
+            {
+                var watch = System.Diagnostics.Stopwatch.StartNew();
+                cam.Render();
+                RenderTexture.active = rt;
+                one.ReadPixels(new Rect(0, 0, 1, 1), 0, 0);      // waits for the graphics chip to finish
+                RenderTexture.active = null;
+                if (i >= 10) ms.Add(watch.Elapsed.TotalMilliseconds);
+                yield return null;
+            }
+            cam.targetTexture = before;
+            Object.Destroy(rt);
+            Object.Destroy(one);
+            ms.Sort();
+            Debug.Log($"COST quality {quality}: median {ms[ms.Count / 2]:0.0} ms, slow end {ms[ms.Count * 9 / 10]:0.0} ms");
+            Assert.Less(ms[ms.Count / 2], 250.0, "far beyond anything playable");
         }
 
         private static IEnumerator Drive(string scene, int quality, string label, int width, int height)

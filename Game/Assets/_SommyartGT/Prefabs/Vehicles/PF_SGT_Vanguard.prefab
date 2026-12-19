@@ -184,8 +184,8 @@ MonoBehaviour:
   spoilerLip: {fileID: 2675072599154026987}
   spoilerWing: {fileID: 8118440842605254252}
   rearLights: {fileID: 1955180890700764448}
-  rearLightIdle: {r: 1.3499999, g: 0.089999996, b: 0.072, a: 1.8}
-  rearLightBraking: {r: 9, g: 1.53, b: 0.99, a: 9}
+  rearLightIdle: {r: 0.75, g: 0.03, b: 0.02, a: 1}
+  rearLightBraking: {r: 5, g: 0.09, b: 0.05, a: 1}
 --- !u!114 &5962423827402097533
 MonoBehaviour:
   m_ObjectHideFlags: 0

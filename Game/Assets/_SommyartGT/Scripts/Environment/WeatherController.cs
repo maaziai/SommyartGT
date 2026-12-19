@@ -1,3 +1,4 @@
+using SommyartGT.Racing;
 using SommyartGT.Vehicles;
 using UnityEngine;
 
@@ -31,6 +32,20 @@ namespace SommyartGT.Environment
         private float _builtFogEnd = 1600f;
         private Material _sky;
         private float _skyExposure = 1f;
+
+        [Header("A sky for each condition (empty: the day sky, darkened)")]
+        public Material skySunset;
+        public Material skyOvercast;
+        public Material skyNight;
+        public Vector3 sunsetSun = new Vector3(14f, -110f, 0f);
+        public Material rainMaterial;
+
+        /// <summary>Street lamps light the road only this near a player; phones cannot draw them all.</summary>
+        public const float LampReach = 120f;
+        private StreetLamp[] _lamps = System.Array.Empty<StreetLamp>();
+        private bool _lampsWanted;
+        private float _nextLampCheck;
+        private Vector3 _lastEye;
 
         private void Awake()
         {
@@ -74,33 +89,48 @@ namespace SommyartGT.Environment
             if (roadMaterial != null) roadMaterial.SetFloat("_Smoothness", wet ? 0.82f : _roadSmoothnessDry);
             if (shoulderMaterial != null) shoulderMaterial.SetFloat("_Smoothness", wet ? 0.6f : _shoulderSmoothnessDry);
 
+            Material sky = t == TimeOfDay.Night ? skyNight : t == TimeOfDay.Sunset ? skySunset : wet ? skyOvercast : _sky;
+            bool photographed = sky != null && sky != _sky;      // a sky of its own for this hour, already at the right brightness
+            RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Skybox;
             switch (t)
             {
                 case TimeOfDay.Day:
-                    SetSun(_builtSun.eulerAngles, wet ? 0.9f : 2.1f, new Color(1f, 0.94f, 0.83f));
-                    RenderSettings.ambientIntensity = wet ? 1.0f : DayAmbient;
+                    SetSun(_builtSun.eulerAngles, wet ? 1.0f : 2.1f, wet ? new Color(0.92f, 0.96f, 1f) : new Color(1f, 0.94f, 0.83f));
+                    RenderSettings.ambientIntensity = wet ? 1.1f : DayAmbient;
                     break;
                 case TimeOfDay.Sunset:
-                    SetSun(new Vector3(9f, -110f, 0f), wet ? 0.7f : 1.3f, new Color(1f, 0.6f, 0.35f));
-                    RenderSettings.ambientIntensity = 0.7f;
+                    SetSun(sunsetSun, wet ? 1.1f : 2.4f, new Color(1f, 0.66f, 0.40f));
+                    RenderSettings.ambientIntensity = 1.5f;
                     break;
                 case TimeOfDay.Night:
-                    SetSun(new Vector3(35f, 40f, 0f), 0.08f, new Color(0.55f, 0.65f, 1f));
-                    RenderSettings.ambientIntensity = 0.25f;
+                    // The night sky gives almost no light of its own: a fixed city glow keeps walls and cars readable.
+                    SetSun(new Vector3(35f, 40f, 0f), 0.35f, new Color(0.55f, 0.65f, 1f));
+                    RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Trilight;
+                    RenderSettings.ambientSkyColor = new Color(0.38f, 0.42f, 0.58f);
+                    RenderSettings.ambientEquatorColor = new Color(0.46f, 0.40f, 0.36f);
+                    RenderSettings.ambientGroundColor = new Color(0.26f, 0.23f, 0.20f);
                     break;
             }
-            RenderSettings.fogColor = t == TimeOfDay.Night ? new Color(0.05f, 0.06f, 0.09f)
-                : wet ? new Color(0.55f, 0.58f, 0.6f)
-                : t == TimeOfDay.Sunset ? new Color(0.80f, 0.66f, 0.54f) : new Color(0.71f, 0.79f, 0.87f);
+            RenderSettings.fogColor = t == TimeOfDay.Night ? new Color(0.10f, 0.11f, 0.16f)
+                : t == TimeOfDay.Sunset ? new Color(0.78f, 0.62f, 0.50f)
+                : wet ? new Color(0.60f, 0.64f, 0.68f) : new Color(0.71f, 0.79f, 0.87f);
             RenderSettings.fogEndDistance = wet ? 700f : _builtFogEnd;
-            if (_sky != null)
+            if (photographed)
             {
-                // Darken the photographed sky for sunset and night, and relight the scene from it.
+                RenderSettings.skybox = sky;
+            }
+            else if (_sky != null)
+            {
+                // No sky photo for this hour: darken the daytime one.
                 float k = t == TimeOfDay.Night ? 0.06f : t == TimeOfDay.Sunset ? 0.65f : wet ? 0.6f : 1f;
                 _sky.SetFloat("_Exposure", _skyExposure * k);
-                DynamicGI.UpdateEnvironment();
+                RenderSettings.skybox = _sky;
             }
-            foreach (StreetLamp lamp in FindObjectsByType<StreetLamp>(FindObjectsSortMode.None)) lamp.SetOn(t != TimeOfDay.Day);
+            DynamicGI.UpdateEnvironment();     // ambient light and reflections follow the sky
+            _lamps = FindObjectsByType<StreetLamp>(FindObjectsSortMode.None);
+            _lampsWanted = t != TimeOfDay.Day;
+            _nextLampCheck = 0f;
+            foreach (StreetLamp lamp in _lamps) lamp.SetOn(false);     // the ones near a player come on in LateUpdate
             foreach (VehicleController car in FindObjectsByType<VehicleController>(FindObjectsSortMode.None)) car.SetSurfaceGrip(GripMultiplier);
             SetRain(wet);
         }
@@ -121,23 +151,85 @@ namespace SommyartGT.Environment
                 return;
             }
             if (_rain != null) return;
-            _rain = RainEffect.Create(transform);
+            _rain = RainEffect.Create(transform, rainMaterial);
         }
 
         private void LateUpdate()
         {
-            // Rain follows the main camera so it always falls around the player.
+            // Rain follows the main camera, ahead of it by how far the car moves while a drop falls.
             if (_rain != null && Camera.main != null)
             {
-                _rain.transform.position = Camera.main.transform.position + Vector3.up * 12f;
+                Transform eye = Camera.main.transform;
+                Vector3 velocity = Time.deltaTime > 0f ? (eye.position - _lastEye) / Time.deltaTime : Vector3.zero;
+                _lastEye = eye.position;
+                Vector3 ahead = Vector3.ProjectOnPlane(eye.forward, Vector3.up).normalized * 10f
+                              + Vector3.ClampMagnitude(Vector3.ProjectOnPlane(velocity, Vector3.up), 90f) * 0.45f;
+                _rain.transform.position = eye.position + ahead + Vector3.up * 11f;
             }
+            if (Time.time >= _nextLampCheck)
+            {
+                _nextLampCheck = Time.time + 0.25f;
+                LightTheWay();
+            }
+        }
+
+        /// <summary>Street lamps near each player, and the players' headlight beams, for sunset and night.</summary>
+        private void LightTheWay()
+        {
+            RaceManager race = RaceManager.Current;
+            if (race == null) return;
+            if (_lampsWanted)
+            {
+                foreach (StreetLamp lamp in _lamps)
+                {
+                    bool near = false;
+                    foreach (var p in race.Players)
+                    {
+                        if (p.racer != null && p.racer.Car != null
+                            && (lamp.transform.position - p.racer.Car.transform.position).sqrMagnitude < LampReach * LampReach) near = true;
+                    }
+                    if (lamp.IsOn != near) lamp.SetOn(near);
+                }
+            }
+            foreach (var p in race.Players)
+            {
+                if (p.racer != null && p.racer.Car != null) HeadlightBeam.Set(p.racer.Car.transform, timeOfDay == TimeOfDay.Night);
+            }
+        }
+    }
+
+    /// <summary>One soft beam on the road ahead of a player's car. It sits above the car so the light reaches the road instead of skimming it.</summary>
+    public static class HeadlightBeam
+    {
+        public const string Name = "HeadlightBeam";
+
+        public static void Set(Transform car, bool on)
+        {
+            Transform beam = car.Find(Name);
+            if (beam == null)
+            {
+                if (!on) return;
+                beam = new GameObject(Name).transform;
+                beam.SetParent(car, false);
+                beam.localPosition = new Vector3(0f, 4f, -1.5f);
+                beam.localRotation = Quaternion.Euler(10f, 0f, 0f);
+                Light l = beam.gameObject.AddComponent<Light>();
+                l.type = LightType.Spot;
+                l.spotAngle = 62f;
+                l.innerSpotAngle = 14f;
+                l.range = 75f;
+                l.intensity = 1100f;
+                l.color = new Color(1f, 0.95f, 0.86f);
+                l.shadows = LightShadows.None;
+            }
+            beam.gameObject.SetActive(on);
         }
     }
 
     /// <summary>Builds a light rain particle system from code (no texture needed).</summary>
     public static class RainEffect
     {
-        public static ParticleSystem Create(Transform parent)
+        public static ParticleSystem Create(Transform parent, Material material)
         {
             var go = new GameObject("Rain");
             go.transform.SetParent(parent, false);
@@ -148,9 +240,9 @@ namespace SommyartGT.Environment
             main.startLifetime = 1.1f;
             main.startSpeed = 22f;
             main.startSize3D = true;
-            main.startSizeX = 0.02f;
+            main.startSizeX = 0.012f;
             main.startSizeY = 0.7f;
-            main.startSizeZ = 0.02f;
+            main.startSizeZ = 0.012f;
             main.maxParticles = 2500;
             main.simulationSpace = ParticleSystemSimulationSpace.World;
             main.startColor = new Color(0.75f, 0.8f, 0.9f, 0.35f);
@@ -158,14 +250,18 @@ namespace SommyartGT.Environment
             emission.rateOverTime = 1800f;
             var shape = ps.shape;
             shape.shapeType = ParticleSystemShapeType.Box;
-            shape.scale = new Vector3(40f, 1f, 40f);
-            shape.rotation = new Vector3(90f, 0f, 0f);
+            shape.scale = new Vector3(44f, 44f, 2f);       // a flat sheet of cloud: the box sends drops along its own z
+            shape.rotation = new Vector3(90f, 0f, 0f);    // turned to point down
             var renderer = go.GetComponent<ParticleSystemRenderer>();
             renderer.renderMode = ParticleSystemRenderMode.Stretch;
             renderer.velocityScale = 0.03f;
             renderer.lengthScale = 1f;
-            renderer.material = new Material(Shader.Find("Universal Render Pipeline/Particles/Unlit"));
-            renderer.material.SetColor("_BaseColor", new Color(0.8f, 0.85f, 0.95f, 0.35f));
+            if (material != null) renderer.sharedMaterial = material;
+            else
+            {
+                renderer.material = new Material(Shader.Find("Universal Render Pipeline/Particles/Unlit"));
+                renderer.material.SetColor("_BaseColor", new Color(0.8f, 0.85f, 0.95f, 0.35f));
+            }
             ps.Play();
             return ps;
         }

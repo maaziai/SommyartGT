@@ -31,5 +31,23 @@ namespace SommyartGT.Tests.EditMode
         {
             Assert.AreEqual(ColorSpace.Linear, PlayerSettings.colorSpace);
         }
+
+        /// <summary>A lamp colour without the glow switch renders dark; a re-import once switched it off on every car.</summary>
+        [Test]
+        public void GlowingMaterials_HaveTheirGlowSwitchedOn()
+        {
+            string[] lamps =
+            {
+                "Vehicles/M_Car_LightRear", "Vehicles/M_Car_LightFront", "Environment/M_StreetLamp"
+            };
+            foreach (string lamp in lamps)
+            {
+                string path = $"Assets/_SommyartGT/Materials/{lamp}.mat";
+                UnityEditor.AssetDatabase.ImportAsset(path, UnityEditor.ImportAssetOptions.ForceUpdate);
+                var m = UnityEditor.AssetDatabase.LoadAssetAtPath<UnityEngine.Material>(path);
+                Assert.IsNotNull(m, path);
+                Assert.IsTrue(m.IsKeywordEnabled("_EMISSION"), $"{lamp} glows");
+            }
+        }
     }
 }

@@ -7,11 +7,14 @@ project in Blender and Unity.
 
 Licence: https://polyhaven.com/license (CC0 1.0). No attribution is required; we credit them anyway.
 Files are stored unmodified under `Game/Assets/_SommyartGT/Art/ThirdParty/PolyHaven/`, as Poly Haven
-publishes them (1k JPG maps, 2k HDR).
+publishes them (1k JPG maps, 1k and 2k HDR).
 
 | Asset | Used for | Source |
 | --- | --- | --- |
 | `kloofendal_48d_partly_cloudy_puresky` (HDRI, 2k) | Skybox and sun direction on both circuits | https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky |
+| `industrial_sunset_02_puresky` (HDRI, 2k) | Sunset sky | https://polyhaven.com/a/industrial_sunset_02_puresky |
+| `overcast_soil_puresky` (HDRI, 1k) | Rain and overcast sky | https://polyhaven.com/a/overcast_soil_puresky |
+| `qwantani_night_puresky` (HDRI, 1k) | Night sky | https://polyhaven.com/a/qwantani_night_puresky |
 | `asphalt_track` (diffuse, normal, roughness) | Photo detail layer over the painted lane texture | https://polyhaven.com/a/asphalt_track |
 | `sparse_grass` (diffuse, normal) | Roadside grass on both circuits | https://polyhaven.com/a/sparse_grass |
 | `concrete_floor_02` (diffuse, normal, roughness) | Shoulders, bridge concrete | https://polyhaven.com/a/concrete_floor_02 |

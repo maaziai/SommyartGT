@@ -23,8 +23,8 @@ namespace SommyartGT.Vehicles
         public GameObject spoilerLip;
         public GameObject spoilerWing;
         public Renderer rearLights;
-        public Color rearLightIdle = new Color(0.75f, 0.05f, 0.04f) * 1.8f;
-        public Color rearLightBraking = new Color(1f, 0.17f, 0.11f) * 9f;
+        public Color rearLightIdle = new Color(0.75f, 0.03f, 0.02f);
+        public Color rearLightBraking = new Color(5f, 0.09f, 0.05f);   // bright, but still red on screen
 
         public const int RimStyleCount = 3;
         public const int SpoilerCount = 3;   // 0 none, 1 lip, 2 wing
@@ -46,6 +46,7 @@ namespace SommyartGT.Vehicles
             {
                 SetPaint(_controller.spec.defaultPaint);
             }
+            if (rearLights != null) SetRearLights(rearLightIdle);
         }
 
         public void SetPaint(Color colour)
@@ -115,9 +116,18 @@ namespace SommyartGT.Vehicles
             bool braking = _controller.BrakeInput > 0.1f;   // stays lit while the pedal is held, moving or not
             if (braking == _braking) return;
             _braking = braking;
+            SetRearLights(braking ? rearLightBraking : rearLightIdle);
+        }
+
+        /// <summary>
+        /// Sets the glow as a plain vector. SetColor would convert it from gamma to linear, although glow colours
+        /// are linear already: that dims the tail lights and makes the brake lights burn out to white.
+        /// </summary>
+        private void SetRearLights(Color glow)
+        {
             _block ??= new MaterialPropertyBlock();
             rearLights.GetPropertyBlock(_block);
-            _block.SetColor(EmissionColorId, braking ? rearLightBraking : rearLightIdle);
+            _block.SetVector(EmissionColorId, glow);
             rearLights.SetPropertyBlock(_block);
         }
     }

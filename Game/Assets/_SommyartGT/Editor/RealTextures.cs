@@ -135,6 +135,70 @@ namespace SommyartGT.EditorTools
             return mat;
         }
 
+        /// <summary>
+        /// A sky photo for another hour or weather, with its exposure set so the sky above the horizon
+        /// averages the given brightness. Returns null when the photo is not there.
+        /// </summary>
+        public static Material SkyFor(string file, string materialName, float brightness, out Vector3 sunDirection)
+        {
+            sunDirection = new Vector3(0.6f, 0.25f, 0.6f).normalized;
+            string path = $"{Dir}/{file}.hdr";
+            if (AssetImporter.GetAtPath(path) is not TextureImporter ti) return null;
+            if (!ti.isReadable || ti.mipmapEnabled || !ti.ignoreMipmapLimit)
+            {
+                ti.isReadable = true;
+                ti.mipmapEnabled = false;
+                ti.wrapModeU = TextureWrapMode.Repeat;
+                ti.wrapModeV = TextureWrapMode.Clamp;
+                ti.textureCompression = TextureImporterCompression.CompressedHQ;
+                ti.ignoreMipmapLimit = true;
+                ti.SetPlatformTextureSettings(new TextureImporterPlatformSettings
+                    { name = "Android", overridden = true, maxTextureSize = 1024, format = TextureImporterFormat.RGB9E5 });
+                ti.SaveAndReimport();
+            }
+            var hdr = AssetDatabase.LoadAssetAtPath<Texture2D>(path);
+            sunDirection = FindSun(hdr);
+            Color[] px = hdr.GetPixels();
+            double sum = 0;
+            int half = px.Length / 2;
+            for (int i = half; i < px.Length; i++) sum += Mathf.Min(px[i].grayscale, 4f);      // the sun itself must not set the level
+            float mean = Mathf.Max(1e-5f, (float)(sum / (px.Length - half)));
+
+            string matPath = $"Assets/_SommyartGT/Art/Materials/Environment/{materialName}.mat";
+            var mat = AssetDatabase.LoadAssetAtPath<Material>(matPath);
+            bool created = mat == null;
+            if (created) mat = new Material(Shader.Find("Skybox/Panoramic")) { name = materialName };
+            mat.SetTexture("_MainTex", hdr);
+            mat.SetFloat("_Mapping", 1f);
+            mat.SetFloat("_ImageType", 0f);
+            mat.SetFloat("_Rotation", 0f);
+            mat.SetFloat("_Exposure", Mathf.Clamp(brightness / mean, 0.01f, 8f));
+            if (created) AssetDatabase.CreateAsset(mat, matPath);
+            else EditorUtility.SetDirty(mat);
+            return mat;
+        }
+
+        /// <summary>See-through rain streaks, as an asset so a build keeps the transparent shader.</summary>
+        public static Material Rain()
+        {
+            const string path = "Assets/_SommyartGT/Art/Materials/Environment/M_Rain.mat";
+            var m = AssetDatabase.LoadAssetAtPath<Material>(path);
+            bool created = m == null;
+            if (created) m = new Material(Shader.Find("Universal Render Pipeline/Particles/Unlit")) { name = "M_Rain" };
+            m.SetFloat("_Surface", 1f);
+            m.SetFloat("_Blend", 0f);
+            m.SetFloat("_SrcBlend", (float)BlendMode.SrcAlpha);
+            m.SetFloat("_DstBlend", (float)BlendMode.OneMinusSrcAlpha);
+            m.SetFloat("_ZWrite", 0f);
+            m.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+            m.SetOverrideTag("RenderType", "Transparent");
+            m.renderQueue = (int)RenderQueue.Transparent;
+            m.SetColor("_BaseColor", new Color(0.82f, 0.86f, 0.92f, 0.55f));
+            if (created) AssetDatabase.CreateAsset(m, path);
+            else EditorUtility.SetDirty(m);
+            return m;
+        }
+
         /// <summary>World direction towards the brightest pixel of a lat-long panorama.</summary>
         public static Vector3 FindSun(Texture2D pano)
         {
