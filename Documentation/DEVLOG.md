@@ -130,3 +130,10 @@
 - `VisualQuality` in race scenes: speed lines above 120 km/h from Medium up; motion blur, chromatic fringe and a time-sliced reflection probe that follows player 1's car on High and Ultra.
 - Honest limit: lighting and grading help, but the buildings, palms and props are still simple shapes. A real step towards a modern arcade-racer look needs a Blender art pass on the props and cars.
 - Tests: edit-mode 93 of 93, play-mode 45 of 45 (the paint test now expects Complex Lit with a clear coat).
+
+## 2026-12-19: Fuller Lagos Grand Expressway
+
+- The Expressway now uses the same building, walkway and verge builders as Victoria Island: three rows of invented city blocks along the lap, glass towers behind the city straight, paved walkways, grass verges, trees and shrubs on both sides. The buildings are made up, not real Lagos addresses.
+- The palm prop has one continuous curved trunk and two layers of arching fronds (the old trunk was seven offset cylinders and looked snapped). Both circuits use it.
+- New play-mode test: trees and walkways exist, buildings stand beside most of the lap, and no building or tree is on the track.
+- Music: five tracks the owner made in Google Flow Music now play in the menu, garage, races and after a win (see `Audio/Music/README.md`). They stream from disk and crossfade back to the start before their own fade-out.

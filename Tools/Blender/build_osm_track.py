@@ -101,6 +101,23 @@ def build_ground(points):
 
 FACADES = ["Facade_Sand", "Facade_White", "Facade_Terracotta", "Facade_Cream", "Facade_Glass", "Roof",
            "Shopfront", "WaterTank", "Balcony_White", "Balcony_Sand"]
+def city_materials():
+    """Facades, paving and ground shared by both circuits."""
+    bt.material("Facade_Sand", (0.78, 0.70, 0.56), 0.8)
+    bt.material("Facade_White", (0.88, 0.87, 0.84), 0.7)
+    bt.material("Facade_Terracotta", (0.66, 0.42, 0.30), 0.8)
+    bt.material("Facade_Cream", (0.86, 0.80, 0.64), 0.8)
+    bt.material("Facade_Glass", (0.28, 0.40, 0.48), 0.2, 0.5)
+    bt.material("Roof", (0.42, 0.40, 0.38), 0.9)
+    bt.material("Shopfront", (0.30, 0.30, 0.30), 0.4)
+    bt.material("Paving", (0.62, 0.58, 0.52), 0.9)
+    bt.material("WaterTank", (0.06, 0.06, 0.07), 0.5)
+    bt.material("Balcony_White", (0.90, 0.89, 0.86), 0.7)
+    bt.material("Balcony_Sand", (0.80, 0.72, 0.58), 0.8)
+    bt.material("Ground_Urban", (0.52, 0.49, 0.43), 1.0)
+    bt.material("Ground", (0.30, 0.42, 0.20), 1.0)
+
+
 SHOP_H = 4.0                    # ground floor: shopfronts and showrooms
 PARAPET = 0.9                   # roof edge wall height
 
@@ -317,19 +334,7 @@ def main():
     bpy.ops.object.select_all(action="SELECT")
     bpy.ops.object.delete()
     bt.make_materials()
-    bt.material("Facade_Sand", (0.78, 0.70, 0.56), 0.8)
-    bt.material("Facade_White", (0.88, 0.87, 0.84), 0.7)
-    bt.material("Facade_Terracotta", (0.66, 0.42, 0.30), 0.8)
-    bt.material("Facade_Cream", (0.86, 0.80, 0.64), 0.8)
-    bt.material("Facade_Glass", (0.28, 0.40, 0.48), 0.2, 0.5)
-    bt.material("Roof", (0.42, 0.40, 0.38), 0.9)
-    bt.material("Shopfront", (0.30, 0.30, 0.30), 0.4)
-    bt.material("Paving", (0.62, 0.58, 0.52), 0.9)
-    bt.material("WaterTank", (0.06, 0.06, 0.07), 0.5)
-    bt.material("Balcony_White", (0.90, 0.89, 0.86), 0.7)
-    bt.material("Balcony_Sand", (0.80, 0.72, 0.58), 0.8)
-    bt.material("Ground_Urban", (0.52, 0.49, 0.43), 1.0)
-    bt.material("Ground", (0.30, 0.42, 0.20), 1.0)
+    city_materials()
 
     # Drive the lap anticlockwise (Ikoyi > Falomo > Victoria Island > Lekki > Link Bridge), the same
     # sense as the Expressway, so signs, gantries and billboards face the oncoming cars.

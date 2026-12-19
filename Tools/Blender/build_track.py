@@ -361,66 +361,51 @@ def build_cross_road():
     return mesh_object("ROAD_CrossRoad", bm, ["Road"])
 
 
-def build_buildings(points):
-    """City blocks beside the west straight and a skyline of towers further out."""
+def city_lots(points, fr):
+    """Rectangular building plots lining the whole circuit: dense mid-rise blocks and glass towers on
+    the city straight, shops, flats and estates elsewhere. Same format as the OpenStreetMap footprints."""
     rng = random.Random(1960)
-    bm = bmesh.new()
-    mats = ["BuildingA", "BuildingB", "BuildingC", "BuildingD", "Windows"]
-    keep_clear = 34.0
+    track = [(p.x, p.y) for p in points[::2]]
+    lots, taken = [], []
 
-    def clear_of_track(x, y, size):
-        for p in points[::4]:
-            if (Vector((x, y)) - Vector((p.x, p.y))).length < keep_clear + size:
+    def add(cx, cy, along, w, d, h):
+        across = Vector((-along.y, along.x, 0))
+        half_w, half_d = along * (w / 2), across * (d / 2)
+        c = Vector((cx, cy, 0))
+        edge = [c + half_w * u + half_d * v for u in (-1, 0, 1) for v in (-1, 0, 1)]
+        for q in edge:
+            if min(math.dist((q.x, q.y), t) for t in track) < 27.0:
+                return False                                   # barrier, walkway and verge stay free
+            x0, x1, y0, y1 = LAGOON
+            if x0 - 8 < q.x < x1 + 8 and y0 - 8 < q.y < y1 + 8:
                 return False
-        if in_lagoon(Vector((x, y, 0))) or abs(x - CROSS_ROAD_X) < 20 + size:
+            if abs(q.x - CROSS_ROAD_X) < 14 and q.y > 600:
+                return False
+        r = math.hypot(w, d) / 2
+        if any(math.dist((cx, cy), (x, y)) < (r + r2) * 0.8 for x, y, r2 in taken):
             return False
+        taken.append((cx, cy, r))
+        corners = (c - half_w - half_d, c + half_w - half_d, c + half_w + half_d, c - half_w + half_d)
+        lots.append({"id": len(lots) + 1, "poly": [[round(q.x, 2), round(q.y, 2)] for q in corners], "h": round(h, 1)})
         return True
 
-    placed = 0
-    # City section (north edge, the west-bound straight at y ~ 830).
-    for x in range(-100, 640, 26):
-        for side_y, depth in ((870, 1), (790, -1)):
-            w, d = rng.uniform(14, 22), rng.uniform(14, 24)
-            h = rng.uniform(12, 48)
-            y = side_y + depth * (d / 2 + rng.uniform(0, 8))
-            if not clear_of_track(x, y, max(w, d) / 2):
-                continue
-            building(bm, (x, y), w, d, h, rng.randrange(4), rng)
-            placed += 1
-    # Skyline towers north of the city (Marina style).
-    for k in range(18):
-        x, y = rng.uniform(-150, 650), rng.uniform(930, 1150)
-        if not clear_of_track(x, y, 15):
-            continue
-        building(bm, (x, y), rng.uniform(18, 28), rng.uniform(18, 28), rng.uniform(60, 140), 1 if k % 2 else 2, rng)
-        placed += 1
-    # Low warehouses and estates along the south and west.
-    for k in range(40):
-        x, y = rng.uniform(-600, 1300), rng.uniform(-450, -60)
-        if not clear_of_track(x, y, 20):
-            continue
-        building(bm, (x, y), rng.uniform(20, 40), rng.uniform(16, 30), rng.uniform(6, 14), 0 if k % 3 else 3, rng)
-        placed += 1
-    for k in range(30):
-        x, y = rng.uniform(-650, -280), rng.uniform(-200, 1100)
-        if not clear_of_track(x, y, 18):
-            continue
-        building(bm, (x, y), rng.uniform(14, 26), rng.uniform(14, 26), rng.uniform(8, 30), rng.randrange(4), rng)
-        placed += 1
-    print(f"buildings placed: {placed}")
-    return mesh_object("BLD_City", bm, mats)
-
-
-def building(bm, xy, w, d, h, mat, rng):
-    x, y = xy
-    add_box(bm, (x, y, h / 2), (w, d, h), mat=mat)
-    # Window bands: slightly proud dark strips on every floor.
-    floors = int(h / 3.4)
-    for f in range(1, floors):
-        z = f * 3.4 + 1.2
-        add_box(bm, (x, y, z), (w + 0.12, d + 0.12, 1.2), mat=4)
-    if h > 40:   # roof plant and a crown on the towers
-        add_box(bm, (x, y, h + 1.5), (w * 0.5, d * 0.5, 3.0), mat=mat)
+    for row, (near, far) in enumerate(((29, 34), (62, 76), (108, 130))):
+        step = 8 + row * 2
+        for i in range(0, len(points), step):
+            p, (t, l) = points[i], fr[i]
+            for side in (1, -1):
+                city = p.y > 700
+                w, d = rng.uniform(15, 25), rng.uniform(13, 22)
+                if city:
+                    h = rng.uniform(45, 130) if row and rng.random() < 0.45 else rng.uniform(12, 29)
+                else:
+                    h = rng.uniform(18, 28) if rng.random() < 0.15 else rng.uniform(4, 14)
+                q = p + l * side * (rng.uniform(near, far) + d / 2)
+                add(q.x, q.y, t, w, d, h)
+    for _ in range(26):                                        # Marina-style skyline behind the city
+        add(rng.uniform(-150, 650), rng.uniform(980, 1180), Vector((1, 0, 0)), rng.uniform(20, 32), rng.uniform(20, 32),
+            rng.uniform(60, 150))
+    return lots
 
 
 def build_start_gantry(points, fr):
@@ -484,24 +469,28 @@ def build_props():
         add_box(bm, (0, s * 1.8, 9.75), (0.35, 0.6, 0.12), mat=1)
     props.append(prop_object("StreetLight", bm, ["Metal", "Lamp"]))
 
-    # Palm tree: curved trunk and drooping fronds.
+    # Palm tree: one continuous, gently curved trunk and arching fronds.
     bm = bmesh.new()
-    lean = 0.0
-    for k in range(7):
-        z = k * 1.2
-        lean = 0.04 * k * k
-        add_cylinder(bm, (lean, 0, z + 0.6), 0.22 - k * 0.015, 1.25, 8, mat=0)
-    top = Vector((lean, 0, 8.6))
-    for k in range(9):
-        a = k * 2 * math.pi / 9
-        d = Vector((math.cos(a), math.sin(a), 0))
-        verts = [bm.verts.new(top), bm.verts.new(top + d * 2.0 + Vector((0, 0, 0.5)) + d.cross(Vector((0, 0, 1))) * 0.45),
-                 bm.verts.new(top + d * 4.0 - Vector((0, 0, 1.2))),
-                 bm.verts.new(top + d * 2.0 + Vector((0, 0, 0.5)) - d.cross(Vector((0, 0, 1))) * 0.45)]
-        f = bm.faces.new(verts)
-        f.material_index = 1
-        f2 = bm.faces.new(list(reversed([bm.verts.new(v.co) for v in verts])))
-        f2.material_index = 1
+    rings = []
+    for k in range(8):
+        z, r = k * 1.2, 0.24 - k * 0.015
+        rings.append([Vector((0.02 * k * k + r * math.cos(a), r * math.sin(a), z))
+                      for a in (j * 2 * math.pi / 8 for j in range(9))])
+    strip(bm, rings, closed_loop=False, mat=0)
+    top = Vector((0.02 * 49, 0, 8.35))
+    for k in range(13):
+        a = k * 2 * math.pi / 13
+        d, up = Vector((math.cos(a), math.sin(a), 0)), Vector((0, 0, 1))
+        across = d.cross(up)
+        lift = 0.5 if k % 2 else 1.0                           # two layers of fronds
+        spine = [top, top + d * 1.4 + up * 0.7 * lift, top + d * 2.8 + up * (0.6 * lift - 0.4), top + d * 3.9 + up * (lift - 2.6)]
+        rows = [[c - across * w - up * w * 0.5, c, c + across * w - up * w * 0.5]
+                for c, w in zip(spine, (0.06, 0.42, 0.36, 0.04))]
+        strip(bm, rows, closed_loop=False, mat=1)
+        strip(bm, [list(reversed(row)) for row in rows], closed_loop=False, mat=1)   # seen from below too
+    for f in bm.faces:
+        if f.material_index == 0:
+            f.smooth = True
     props.append(prop_object("PalmTree", bm, ["Bark", "Leaves"]))
 
     # Shade tree (almond / neem, as along Lagos avenues): forked trunk and a lumpy canopy of blobs.
@@ -604,12 +593,21 @@ def prop_placements(points, fr):
         side = 1 if (i // 14) % 2 == 0 else -1
         yaw = unity_yaw(l * side * -1)
         place("StreetLight", p + l * side * hw, yaw)
-    for i in range(5, n, 9):             # palms on flat sections
+    import build_osm_track as osm
+    for i in range(4, n, 8):             # trees and shrubs on the verge, both sides
         p, (t, l) = points[i], fr[i]
-        if p.z > 0.5 or 700 < p.y < 900:
+        if p.z > 0.3:
             continue
-        side = 1 if rng.random() > 0.5 else -1
-        place("PalmTree", p + l * side * (hw + rng.uniform(4, 10)) - Vector((0, 0, p.z)), rng.uniform(0, 360))
+        for side in (1, -1):
+            spot = p + l * side * (osm.PAVE_OUT + rng.uniform(1.5, 4.0))
+            spot.z = 0.0
+            if in_lagoon(spot) or (abs(spot.x - CROSS_ROAD_X) < 12 and spot.y > 600):
+                continue
+            place("PalmTree" if ((i // 8) + (side > 0)) % 2 else "ShadeTree", spot, rng.uniform(0, 360))
+            bush = p + t * 12.0 + l * side * (osm.PAVE_OUT + rng.uniform(0.8, 2.5))
+            bush.z = 0.0
+            if not in_lagoon(bush) and rng.random() < 0.7:
+                place("Bush", bush, rng.uniform(0, 360))
     for i in (60, 150, 300, 420, 520, 610, 700, 820):
         if i >= n:
             continue
@@ -701,6 +699,8 @@ def main():
     bpy.ops.object.select_all(action="SELECT")
     bpy.ops.object.delete()
     make_materials()
+    import build_osm_track as osm
+    osm.city_materials()
 
     points = centre_line()
     fr = frames(points)
@@ -711,7 +711,12 @@ def main():
     track_objects.append(build_bridge(points, fr))
     track_objects.extend(build_ground())
     track_objects.append(build_cross_road())
-    track_objects.append(build_buildings(points))
+    # City blocks, walkways and grass verges use the same builders as the Victoria Island circuit.
+    x0, x1, y0, y1 = LAGOON
+    osm.WATER[:] = [[(x0, y0), (x1, y0), (x1, y1), (x0, y1)]]
+    track_objects.extend(osm.build_buildings({"buildings": city_lots(points, fr)}, points))
+    track_objects.extend(osm.build_pavements(points, fr))
+    track_objects.extend(osm.build_pavements(points, fr, osm.PAVE_OUT, osm.VERGE_OUT, 0.08, 6.0, "VERGE", "Ground"))
     gantry = build_start_gantry(points, fr)
     track_objects.append(gantry)
     track_objects.extend(o for o in bpy.context.scene.objects if o.name.startswith("DECOR_") and o not in track_objects)
@@ -754,4 +759,7 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    # Run as the imported module, so build_osm_track shares the same materials.
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import build_track
+    build_track.main()

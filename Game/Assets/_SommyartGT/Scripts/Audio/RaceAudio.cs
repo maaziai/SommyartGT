@@ -37,12 +37,11 @@ namespace SommyartGT.Audio
         private void OnDestroy() => AudioListener.pause = false;
     }
 
-    /// <summary>Menu music and a click on every button press in the frontend.</summary>
+    /// <summary>A click on every button press in the frontend. MainMenu picks the music for each screen.</summary>
     public class MenuAudio : MonoBehaviour
     {
         private void Start()
         {
-            MusicPlayer.Instance.Play(MusicCue.MainMenu);
             Invoke(nameof(HookButtons), 0.1f);
         }
 
