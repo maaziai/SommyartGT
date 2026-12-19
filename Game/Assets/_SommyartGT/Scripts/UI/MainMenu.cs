@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using SommyartGT.Audio;
 using SommyartGT.Core;
 using SommyartGT.Environment;
 using SommyartGT.Garage;
@@ -123,6 +124,7 @@ namespace SommyartGT.UI
             foreach (KeyValuePair<string, GameObject> kv in _screens) kv.Value.SetActive(kv.Key == name);
             _current = name;
             _topBar.SetActive(name != "Splash");
+            MusicPlayer.Instance.Play(name is "Garage" or "Customise" ? MusicCue.Garage : MusicCue.MainMenu);
             showroom.gameObject.SetActive(name is "Main" or "CarSelect" or "Garage" or "Customise" or "Splash" or "Multiplayer");
             switch (name)
             {

@@ -1,4 +1,4 @@
-﻿using System.Collections;
+using System.Collections;
 using NUnit.Framework;
 using SommyartGT.Audio;
 using SommyartGT.Racing;
@@ -37,7 +37,7 @@ namespace SommyartGT.Tests.PlayMode
         [Test]
         public void MusicPlayer_StaysSilentWhenATrackIsMissing()
         {
-            // No Flow Music tracks are in the project yet: the player must not substitute anything.
+            // A cue without a track must stay silent, never throw.
             foreach (MusicCue cue in System.Enum.GetValues(typeof(MusicCue)))
             {
                 if (MusicPlayer.HasTrack(cue)) continue;
@@ -46,6 +46,49 @@ namespace SommyartGT.Tests.PlayMode
                 Assert.IsTrue(source == null || !source.isPlaying || source.clip == null, $"{cue}: nothing plays");
             }
             Object.Destroy(MusicPlayer.Instance.gameObject);
+        }
+
+        [UnityTest]
+        public IEnumerator EveryCue_HasMusic_AndItLoopsBeforeItsFadeOut()
+        {
+            foreach (MusicCue cue in System.Enum.GetValues(typeof(MusicCue)))
+                Assert.IsTrue(MusicPlayer.HasTrack(cue), $"{cue} has a track");
+
+            MusicPlayer player = MusicPlayer.Instance;
+            foreach (MusicCue cue in new[] { MusicCue.MainMenu, MusicCue.Garage, MusicCue.RaceDay, MusicCue.RaceNight })
+            {
+                player.Play(cue);
+                yield return new WaitForSecondsRealtime(0.3f);
+                AudioSource first = player.Current;
+                Assert.AreEqual(MusicPlayer.TrackFor(cue), first.clip.name);
+                Assert.IsTrue(first.isPlaying, $"{cue} plays");
+                float loop = MusicPlayer.LoopPoint(first.clip);
+                Assert.That(loop, Is.InRange(60f, first.clip.length - 2f), $"{cue} loop point");
+                first.time = loop + 0.1f;
+                yield return new WaitForSecondsRealtime(0.5f);
+                Assert.AreNotSame(first, player.Current, $"{cue} crossfades into a new pass");
+                Assert.AreEqual(first.clip, player.Current.clip);
+                Assert.Less(player.Current.time, 5f, $"{cue} starts again from the top");
+            }
+
+            player.Play(MusicCue.Victory);
+            yield return new WaitForSecondsRealtime(0.3f);
+            Assert.AreEqual("Victory", player.Current.clip.name);
+            AudioSource sting = player.Current;
+            Assert.IsFalse(sting.loop, "the sting does not loop");
+            sting.time = sting.clip.length - 0.9f;
+            yield return new WaitForSecondsRealtime(0.4f);
+            Assert.AreEqual("Garage", player.Current.clip.name, "the victory sting plays once, then calm results music");
+            Assert.IsTrue(player.Current.loop, "results music loops");
+            float end = Time.realtimeSinceStartup + 1.5f;
+            while (Time.realtimeSinceStartup < end)
+            {
+                Assert.IsFalse(sting.isPlaying && sting.time < 5f, "the sting never starts over while fading out");
+                yield return null;
+            }
+            player.Play(MusicCue.MainMenu);
+            Assert.IsTrue(player.Current.loop, "a reused source loops again");
+            Object.Destroy(player.gameObject);
         }
 
         [UnityTest]

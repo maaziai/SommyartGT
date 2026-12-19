@@ -63,6 +63,37 @@ namespace SommyartGT.Tests.PlayMode
             Assert.AreEqual(0, missing, "points on the racing line without a road surface");
         }
 
+        [Test]
+        public void Roadside_IsBuiltUpButNeverBlocksTheTrack()
+        {
+            var track = Object.FindAnyObjectByType<TrackLayout>();
+            int trees = 0, pavements = 0;
+            foreach (Transform t in Object.FindObjectsByType<Transform>(FindObjectsInactive.Exclude))
+            {
+                if (t.name.StartsWith("PF_PalmTree") || t.name.StartsWith("PF_ShadeTree")) trees++;
+                if (t.name.StartsWith("SIDEWALK_")) pavements++;
+            }
+            Assert.Greater(trees, 100, "trees along the road");
+            Assert.Greater(pavements, 10, "walkways behind the barriers");
+
+            int samples = 0, builtUp = 0;
+            for (float d = 0f; d < track.Length; d += 15f)
+            {
+                Vector3 p = track.PointAt(d) + Vector3.up * 2f;
+                samples++;
+                bool near = false;
+                foreach (Collider c in UnityEngine.Physics.OverlapSphere(p, track.drivableHalfWidth + 1f))
+                    Assert.IsFalse(c.name.StartsWith("BLD_") || c.name.Contains("Tree"), $"{c.name} on the track at {d:0} m");
+                Vector3 side = Vector3.Cross(Vector3.up, track.DirectionAt(d)).normalized;
+                foreach (Vector3 dir in new[] { side, -side })
+                    foreach (RaycastHit hit in UnityEngine.Physics.RaycastAll(p, dir, 90f))
+                        near |= hit.collider.name.StartsWith("BLD_");
+                if (near) builtUp++;
+            }
+            Debug.Log($"Roadside: {trees} trees, {pavements} walkway pieces, buildings beside {builtUp} of {samples} points");
+            Assert.Greater(builtUp, samples * 0.6f, "buildings beside most of the lap (the lagoon bridge has none)");
+        }
+
         [UnityTest]
         public IEnumerator HeroCar_DrivesOffTheGridAndStaysOnTheRoad()
         {
