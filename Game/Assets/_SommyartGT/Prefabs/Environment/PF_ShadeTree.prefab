@@ -68,7 +68,7 @@ MeshRenderer:
   m_RendererPriority: 0
   m_Materials:
   - {fileID: 2100000, guid: 847c0920270db9a41b6e4a2735da1c6b, type: 2}
-  - {fileID: 2100000, guid: 9b4d48b86a8c5f4429c32cde7e891b3a, type: 2}
+  - {fileID: 2100000, guid: 2eba7c1baea7b0640a4973723ce7e761, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -111,8 +111,8 @@ BoxCollider:
   m_ProvidesContacts: 0
   m_Enabled: 1
   serializedVersion: 3
-  m_Size: {x: 0.5, y: 8.799256, z: 0.5}
-  m_Center: {x: -0.09882498, y: 4.399628, z: 0.37111568}
+  m_Size: {x: 0.5, y: 8.429963, z: 0.5}
+  m_Center: {x: -0.13456321, y: 4.2149816, z: -0.020150661}
 --- !u!1 &4416668257394426714
 GameObject:
   m_ObjectHideFlags: 0
@@ -122,6 +122,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 5966718126456271505}
+  - component: {fileID: 1177237321257633651}
   m_Layer: 0
   m_Name: PF_ShadeTree
   m_TagString: Untagged
@@ -145,3 +146,23 @@ Transform:
   - {fileID: 6951466808980975455}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!205 &1177237321257633651
+LODGroup:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4416668257394426714}
+  serializedVersion: 3
+  m_LocalReferencePoint: {x: -0.13456321, y: 4.2149816, z: -0.020150661}
+  m_Size: 8.429963
+  m_FadeMode: 0
+  m_AnimateCrossFading: 0
+  m_LastLODIsBillboard: 0
+  m_LODs:
+  - screenRelativeHeight: 0.012
+    fadeTransitionWidth: 0
+    renderers:
+    - renderer: {fileID: 173747207613530479}
+  m_Enabled: 1
+  m_GlobalIlluminationLOD: 0

@@ -13,7 +13,7 @@ namespace SommyartGT.EditorTools
     public static class RealTextures
     {
         public const string Dir = "Assets/_SommyartGT/Art/ThirdParty/PolyHaven";
-        public const string SkyHdr = Dir + "/industrial_sunset_02_puresky_2k.hdr";
+        public const string SkyHdr = Dir + "/kloofendal_48d_partly_cloudy_puresky_2k.hdr";
         public const string SkyMaterialPath = "Assets/_SommyartGT/Art/Materials/Environment/M_Sky_PolyHaven.mat";
         public const string AsphaltDetailPath = Dir + "/T_AsphaltTrack_Detail.png";
 
@@ -68,11 +68,23 @@ namespace SommyartGT.EditorTools
         {
             road.SetTexture("_DetailAlbedoMap", AsphaltDetail());
             road.SetTexture("_DetailNormalMap", Load("asphalt_track", "nor_gl"));
-            road.SetTextureScale("_DetailAlbedoMap", new Vector2(12f, 7f));
+            road.SetTextureScale("_DetailAlbedoMap", new Vector2(12f, 28f));
             road.SetFloat("_DetailAlbedoMapScale", 1f);
             road.SetFloat("_DetailNormalMapScale", 0.6f);
             road.EnableKeyword("_DETAIL_MULX2");
             EditorUtility.SetDirty(road);
+        }
+
+        /// <summary>Photo grass, with broad light and dark patches so its repeat does not show from the road.</summary>
+        public static void DressGrass(Material m, Texture2D patches)
+        {
+            Dress(m, "sparse_grass", new Vector2(2f, 2f), new Color(0.80f, 1f, 0.50f));
+            // A multiply-by-two detail map holds plain numbers: read as colour, its mid-grey would darken the grass by half.
+            if (AssetImporter.GetAtPath(AssetDatabase.GetAssetPath(patches)) is TextureImporter ti && ti.sRGBTexture) { ti.sRGBTexture = false; ti.SaveAndReimport(); }
+            m.SetTexture("_DetailAlbedoMap", patches);
+            m.SetTextureScale("_DetailAlbedoMap", new Vector2(0.13f, 0.13f));
+            m.SetFloat("_DetailAlbedoMapScale", 1f);
+            m.EnableKeyword("_DETAIL_MULX2");
         }
 
         /// <summary>Puts a photo surface (colour and normal) on a material.</summary>
@@ -93,13 +105,17 @@ namespace SommyartGT.EditorTools
         /// </summary>
         public static Material Sky(out Vector3 sunDirection)
         {
-            if (AssetImporter.GetAtPath(SkyHdr) is TextureImporter ti && (!ti.isReadable || ti.mipmapEnabled))
+            if (AssetImporter.GetAtPath(SkyHdr) is TextureImporter ti && (!ti.isReadable || ti.mipmapEnabled || !ti.ignoreMipmapLimit))
             {
                 ti.isReadable = true;
                 ti.mipmapEnabled = false;
                 ti.wrapModeU = TextureWrapMode.Repeat;
                 ti.wrapModeV = TextureWrapMode.Clamp;
                 ti.textureCompression = TextureImporterCompression.CompressedHQ;
+                // The sky fills half the screen: full size and no block compression on phones, whatever the preset.
+                ti.ignoreMipmapLimit = true;
+                ti.SetPlatformTextureSettings(new TextureImporterPlatformSettings
+                    { name = "Android", overridden = true, maxTextureSize = 2048, format = TextureImporterFormat.RGB9E5 });
                 ti.SaveAndReimport();
             }
             var hdr = AssetDatabase.LoadAssetAtPath<Texture2D>(SkyHdr);
@@ -112,7 +128,7 @@ namespace SommyartGT.EditorTools
             mat.SetTexture("_MainTex", hdr);
             mat.SetFloat("_Mapping", 1f);      // latitude-longitude
             mat.SetFloat("_ImageType", 0f);    // full 360 degrees
-            mat.SetFloat("_Exposure", 1.0f);
+            mat.SetFloat("_Exposure", 1.2f);
             mat.SetFloat("_Rotation", 0f);
             if (created) AssetDatabase.CreateAsset(mat, SkyMaterialPath);
             else EditorUtility.SetDirty(mat);

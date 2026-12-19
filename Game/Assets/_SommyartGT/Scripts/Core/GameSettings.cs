@@ -25,6 +25,17 @@ namespace SommyartGT.Core
         public static bool CameraShake { get => PlayerPrefs.GetInt("sgt.shake", 1) == 1; set => Set("sgt.shake", value ? 1 : 0); }
         public static bool TouchSteerTilt { get => PlayerPrefs.GetInt("sgt.tilt", 0) == 1; set => Set("sgt.tilt", value ? 1 : 0); }
 
+        private static readonly string[] TipKinds = { "touch", "gamepad", "keyboard" };
+
+        /// <summary>True once the player has driven with (or dismissed) the driving tips for this kind of control.</summary>
+        public static bool TipsSeen(string kind) => PlayerPrefs.GetInt("sgt.tips." + kind, 0) == 1;
+        public static void MarkTipsSeen(string kind) { PlayerPrefs.SetInt("sgt.tips." + kind, 1); PlayerPrefs.Save(); }
+        public static void ShowTipsAgain()
+        {
+            foreach (string k in TipKinds) PlayerPrefs.DeleteKey("sgt.tips." + k);
+            PlayerPrefs.Save();
+        }
+
         /// <summary>Raised after any setting changes, so audio and cameras can follow.</summary>
         public static event Action Changed;
 
@@ -61,7 +72,7 @@ namespace SommyartGT.Core
             {
                 PlayerPrefs.DeleteKey(k);
             }
-            PlayerPrefs.Save();
+            ShowTipsAgain();
             Apply();
         }
     }

@@ -11,7 +11,7 @@ namespace SommyartGT.EditorTools
     /// </summary>
     public static class TextureGen
     {
-        public static Texture2D Ensure(string path, int width, int height, Func<float, float, Color> pixel, bool normalMap = false)
+        public static Texture2D Ensure(string path, int width, int height, Func<float, float, Color> pixel, bool normalMap = false, bool cutout = false)
         {
             var existing = AssetDatabase.LoadAssetAtPath<Texture2D>(path);
             if (existing != null) return existing;
@@ -36,6 +36,15 @@ namespace SommyartGT.EditorTools
             importer.wrapMode = TextureWrapMode.Repeat;
             importer.anisoLevel = 8;
             importer.mipmapEnabled = true;
+            importer.maxTextureSize = Mathf.Clamp(Mathf.Max(width, height), 256, 2048);
+            if (cutout)
+            {
+                // Leaf shapes: keep them full at a distance instead of thinning away in the smaller mip levels.
+                importer.alphaIsTransparency = true;
+                importer.mipMapsPreserveCoverage = true;
+                importer.alphaTestReferenceValue = MaterialLibrary.LeafCutoff;
+                importer.wrapMode = TextureWrapMode.Clamp;
+            }
             importer.SaveAndReimport();
             return AssetDatabase.LoadAssetAtPath<Texture2D>(path);
         }

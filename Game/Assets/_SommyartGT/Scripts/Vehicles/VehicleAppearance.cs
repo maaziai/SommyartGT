@@ -23,8 +23,8 @@ namespace SommyartGT.Vehicles
         public GameObject spoilerLip;
         public GameObject spoilerWing;
         public Renderer rearLights;
-        public Color rearLightIdle = new Color(0.6f, 0.02f, 0.02f) * 1.5f;
-        public Color rearLightBraking = new Color(1f, 0.05f, 0.03f) * 6f;
+        public Color rearLightIdle = new Color(0.75f, 0.05f, 0.04f) * 1.8f;
+        public Color rearLightBraking = new Color(1f, 0.17f, 0.11f) * 9f;
 
         public const int RimStyleCount = 3;
         public const int SpoilerCount = 3;   // 0 none, 1 lip, 2 wing

@@ -90,11 +90,37 @@ namespace SommyartGT.Tests.PlayMode
         [Test]
         public void StartHint_NamesTheOnScreenButtons()
         {
-            if (Gamepad.all.Count > 0) Assert.Ignore("a connected gamepad gets the gamepad hint");
             StringAssert.Contains("GO", ControlsGuide.StartHint(""));
             StringAssert.Contains("< or >", ControlsGuide.StartHint(""));
             GameSettings.TouchSteerTilt = true;
             StringAssert.Contains("Tilt", ControlsGuide.StartHint(""));
+        }
+
+        [Test]
+        public void StartHint_OnAPhone_IgnoresSensorsListedAsGamepads()
+        {
+            Gamepad pad = InputSystem.AddDevice<Gamepad>();
+            try { StringAssert.DoesNotContain("R2", ControlsGuide.StartHint("")); }
+            finally { InputSystem.RemoveDevice(pad); }
+        }
+
+        [UnityTest]
+        public IEnumerator Buttons_DoNotCoverTheRaceDisplay()
+        {
+            GameObject speedo = null;
+            yield return new WaitUntil(() => (speedo = GameObject.Find("Speedo")) != null);
+            yield return null;
+            Canvas.ForceUpdateCanvases();
+            foreach (string display in new[] { "Speedo", "MiniMap", "Time", "Position", "Lap" })
+            foreach (string button in new[] { "<", ">", "GO", "BRAKE", "HANDBRAKE", "CAM", "II" })
+                Assert.IsFalse(ScreenRect(GameObject.Find(display)).Overlaps(ScreenRect(Button(button))), $"{button} covers {display}");
+        }
+
+        private static Rect ScreenRect(GameObject go)
+        {
+            var c = new Vector3[4];
+            ((RectTransform)go.transform).GetWorldCorners(c);
+            return Rect.MinMaxRect(c[0].x, c[0].y, c[2].x, c[2].y);
         }
 
         [UnityTest]

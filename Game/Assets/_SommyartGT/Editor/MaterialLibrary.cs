@@ -8,6 +8,23 @@ namespace SommyartGT.EditorTools
     /// <summary>Creates URP Lit materials from code. Existing materials are updated in place.</summary>
     public static class MaterialLibrary
     {
+        public const float LeafCutoff = 0.4f;
+
+        /// <summary>Leaves: two-sided, with the gaps between the leaf shapes cut out.</summary>
+        public static Material Leaf(string path, Texture2D shapes, Color tint)
+        {
+            Material m = Lit(path, tint, 0f, 0.22f, baseMap: shapes);
+            m.SetFloat("_AlphaClip", 1f);
+            m.SetFloat("_Cutoff", LeafCutoff);
+            m.SetFloat("_Cull", (float)CullMode.Off);
+            m.EnableKeyword("_ALPHATEST_ON");
+            m.SetOverrideTag("RenderType", "TransparentCutout");
+            m.renderQueue = (int)RenderQueue.AlphaTest;
+            m.doubleSidedGI = true;
+            EditorUtility.SetDirty(m);
+            return m;
+        }
+
         public static Material Lit(string path, Color color, float metallic = 0f, float smoothness = 0.5f,
             bool transparent = false, Color? emission = null, Texture2D baseMap = null, Vector2? tiling = null,
             Texture2D normalMap = null)

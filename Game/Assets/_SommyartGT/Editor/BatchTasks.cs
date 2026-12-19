@@ -32,6 +32,16 @@ namespace SommyartGT.EditorTools
             Report(TrackBuilder.BuildVictoriaIsland());
         });
 
+        /// <summary>Cars, both circuits, then pictures of the circuits: one Unity start for a full look at visual changes.</summary>
+        public static void BuildWorld() => Run("BuildWorld", () =>
+        {
+            AssetDatabase.Refresh();
+            Debug.Log(VehicleFactory.BuildAll());
+            Report(TrackBuilder.Build());
+            Report(TrackBuilder.BuildVictoriaIsland());
+            Debug.Log(SceneShots.Track());
+        });
+
         public static void BuildFrontend() => Run("BuildFrontend", () =>
         {
             AssetDatabase.Refresh();

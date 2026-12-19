@@ -156,7 +156,8 @@ def make_materials():
     material("Gold", (0.83, 0.65, 0.2), 0.3, 1.0)
     material("Lamp", (1.0, 0.92, 0.75), 0.2, emission=(1.0, 0.85, 0.6))
     material("Bark", (0.35, 0.25, 0.15), 1.0)
-    material("Leaves", (0.12, 0.38, 0.10), 0.8)
+    material("PalmFrond", (0.14, 0.36, 0.08), 0.6)      # Unity draws these two with leaf-shaped cut-outs
+    material("Foliage", (0.12, 0.32, 0.08), 0.7)
     material("BillboardPanel", (0.9, 0.9, 0.9), 0.5)
     material("Glass", (0.05, 0.07, 0.08), 0.05)
     material("Tyre", (0.03, 0.03, 0.03), 0.9)
@@ -420,7 +421,7 @@ def build_start_gantry(points, fr):
     for face, label in ((-1, "SOMMYARTGT"), (1, "START / FINISH")):
         text = text_mesh("DECOR_GantryText_" + ("Front" if face < 0 else "Back"), label, 1.0, "Paint_White")
         text.rotation_euler = (math.pi / 2, 0, math.atan2(t.y, t.x) + (-math.pi / 2 if face < 0 else math.pi / 2))
-        text.location = p + t * face * 0.52 + Vector((0, 0, 7.25))
+        text.location = p + t * face * 0.62 + Vector((0, 0, 7.25))
     bm = bmesh.new()
     squares = 16
     for k in range(squares):
@@ -461,69 +462,64 @@ def text_mesh(name, body, size, mat, parent=None):
 # ---------------------------------------------------------------------------------------------
 def build_props():
     props = []
-    # Street light: tall pole, double arm, two lamp heads (car's left is the +X side here).
+    # Street light: tapered pole on a footing, two curved arms and slim LED heads.
     bm = bmesh.new()
-    add_cylinder(bm, (0, 0, 5.0), 0.12, 10.0, 8, mat=0, radius2=0.09)
-    add_box(bm, (0, 0, 9.9), (0.12, 3.6, 0.12), mat=0)
+    add_cylinder(bm, (0, 0, 0.25), 0.26, 0.5, 12, mat=0, radius2=0.22)
+    add_cylinder(bm, (0, 0, 4.9), 0.115, 9.0, 12, mat=0, radius2=0.065)
     for s in (1, -1):
-        add_box(bm, (0, s * 1.8, 9.75), (0.35, 0.6, 0.12), mat=1)
+        bend = [Vector((0, 0, 9.2)), Vector((0, s * 0.25, 9.65)), Vector((0, s * 0.9, 9.85)), Vector((0, s * 1.5, 9.88))]
+        for a, b in zip(bend, bend[1:]):
+            add_cylinder(bm, tuple((a + b) / 2), 0.05, (b - a).length + 0.03, 8, mat=0, direction=(b - a).normalized())
+        add_box(bm, (0, s * 1.85, 9.87), (0.26, 0.85, 0.09), mat=0)
+        add_box(bm, (0, s * 1.90, 9.815), (0.20, 0.62, 0.03), mat=1)
     props.append(prop_object("StreetLight", bm, ["Metal", "Lamp"]))
 
-    # Palm tree: one continuous, gently curved trunk and arching fronds.
+    # Coconut palm: ringed, gently curved trunk and a full crown of arching, feathered fronds.
+    rng = random.Random(7)
     bm = bmesh.new()
     rings = []
-    for k in range(8):
-        z, r = k * 1.2, 0.24 - k * 0.015
-        rings.append([Vector((0.02 * k * k + r * math.cos(a), r * math.sin(a), z))
-                      for a in (j * 2 * math.pi / 8 for j in range(9))])
-    strip(bm, rings, closed_loop=False, mat=0)
-    top = Vector((0.02 * 49, 0, 8.35))
-    for k in range(13):
-        a = k * 2 * math.pi / 13
-        d, up = Vector((math.cos(a), math.sin(a), 0)), Vector((0, 0, 1))
-        across = d.cross(up)
-        lift = 0.5 if k % 2 else 1.0                           # two layers of fronds
-        spine = [top, top + d * 1.4 + up * 0.7 * lift, top + d * 2.8 + up * (0.6 * lift - 0.4), top + d * 3.9 + up * (lift - 2.6)]
-        rows = [[c - across * w - up * w * 0.5, c, c + across * w - up * w * 0.5]
-                for c, w in zip(spine, (0.06, 0.42, 0.36, 0.04))]
-        strip(bm, rows, closed_loop=False, mat=1)
-        strip(bm, [list(reversed(row)) for row in rows], closed_loop=False, mat=1)   # seen from below too
+    for k in range(17):
+        z = k * 0.52
+        r = (0.25 - k * 0.0085 + (0.10 if k == 0 else 0.0)) * (1.06 if k % 2 else 0.97)
+        rings.append([Vector((0.0055 * k * k + r * math.cos(a), r * math.sin(a), z))
+                      for a in (j * 2 * math.pi / 9 for j in range(10))])
+    strip(bm, rings, closed_loop=False, mat=0, uv=lambda ri, cj: (cj / 9.0 * 2.0, ri * 0.35))
+    top = Vector((0.0055 * 256, 0, 8.3))
+    for k in range(6):                                          # coconuts under the crown
+        a = k * 2 * math.pi / 6
+        bmesh.ops.create_icosphere(bm, subdivisions=1, radius=0.15,
+                                   matrix=Matrix.Translation(top + Vector((0.26 * math.cos(a), 0.26 * math.sin(a), -0.18))))
+    for layer, (count, rise, length) in enumerate(((7, 1.25, 3.1), (9, 0.70, 3.9), (8, 0.10, 3.9))):
+        for k in range(count):
+            a = (k + 0.37 * layer) * 2 * math.pi / count + rng.uniform(-0.12, 0.12)
+            frond(bm, top, a, rise + rng.uniform(-0.12, 0.12), length * rng.uniform(0.92, 1.08), 1)
     for f in bm.faces:
-        if f.material_index == 0:
-            f.smooth = True
-    props.append(prop_object("PalmTree", bm, ["Bark", "Leaves"]))
+        f.smooth = True
+    palm = prop_object("PalmTree", bm, ["Bark", "PalmFrond"])
+    leaf_normals(palm, 1, top - Vector((0, 0, 1.5)))
+    props.append(palm)
 
-    # Shade tree (almond / neem, as along Lagos avenues): forked trunk and a lumpy canopy of blobs.
+    # Shade tree (almond / neem, as along Lagos avenues): forked trunk and a canopy of leafy sprays.
     bm = bmesh.new()
-    rng = random.Random(7)
-    add_cylinder(bm, (0, 0, 1.6), 0.26, 3.2, 8, mat=0, radius2=0.2)
-    for ang, tilt in ((0.4, 0.5), (2.5, 0.6), (4.4, 0.45)):
+    add_cylinder(bm, (0, 0, 1.6), 0.27, 3.2, 10, mat=0, radius2=0.19)
+    for ang in (0.4, 1.9, 3.2, 4.8):
         d = Vector((math.cos(ang), math.sin(ang), 0))
-        base = Vector((0, 0, 3.0))
-        tip = base + d * 1.6 * tilt + Vector((0, 0, 1.7))
-        add_cylinder(bm, tuple((base + tip) / 2), 0.13, (tip - base).length, 6, mat=0, radius2=0.08,
+        base = Vector((0, 0, 2.9))
+        tip = base + d * 1.5 + Vector((0, 0, 2.1))
+        add_cylinder(bm, tuple((base + tip) / 2), 0.12, (tip - base).length, 7, mat=0, radius2=0.05,
                      direction=(tip - base).normalized())
-    for cx, cy, cz, r in ((0, 0, 6.2, 2.9), (1.6, 0.6, 5.4, 2.2), (-1.5, 0.9, 5.6, 2.1), (0.3, -1.7, 5.3, 2.2),
-                          (-0.6, -0.4, 7.4, 1.9), (1.0, -0.8, 6.9, 1.7)):
-        res = bmesh.ops.create_icosphere(bm, subdivisions=2, radius=r,
-                                         matrix=Matrix.Translation((cx, cy, cz)) @ Matrix.Scale(1.0, 4))
-        for v in res["verts"]:
-            v.co.z -= (v.co.z - cz) * 0.25                     # slightly flattened
-            v.co += Vector((rng.uniform(-0.25, 0.25), rng.uniform(-0.25, 0.25), rng.uniform(-0.2, 0.2)))
-        for f in {f for v in res["verts"] for f in v.link_faces}:
-            f.material_index = 1
-            f.smooth = True                                     # soft foliage, not faceted gems
-    props.append(prop_object("ShadeTree", bm, ["Bark", "Leaves"]))
+    centre = Vector((0, 0, 5.6))
+    leaf_cloud(bm, rng, centre, (3.1, 3.1, 2.0), 64, 2.3, 1)
+    tree = prop_object("ShadeTree", bm, ["Bark", "Foliage"])
+    leaf_normals(tree, 1, centre - Vector((0, 0, 1.0)))
+    props.append(tree)
 
     # Low shrub for verges and medians.
     bm = bmesh.new()
-    for cx, cy, r in ((0, 0, 0.8), (0.7, 0.3, 0.6), (-0.6, 0.2, 0.65), (0.1, -0.6, 0.55)):
-        res = bmesh.ops.create_icosphere(bm, subdivisions=1, radius=r, matrix=Matrix.Translation((cx, cy, r * 0.7)))
-        for v in res["verts"]:
-            v.co += Vector((rng.uniform(-0.1, 0.1), rng.uniform(-0.1, 0.1), rng.uniform(-0.08, 0.08)))
-        for f in {f for v in res["verts"] for f in v.link_faces}:
-            f.smooth = True
-    props.append(prop_object("Bush", bm, ["Leaves"]))
+    leaf_cloud(bm, rng, Vector((0, 0, 0.55)), (0.95, 0.8, 0.5), 16, 1.15, 0)
+    bush = prop_object("Bush", bm, ["Foliage"])
+    leaf_normals(bush, 0, Vector((0, 0, -0.2)))
+    props.append(bush)
 
     # Billboard: two legs and a 12 x 5 m panel facing -Y (Unity: +Z).
     bm = bmesh.new()
@@ -549,20 +545,73 @@ def build_props():
     gantry = prop_object("SignGantry", bm, ["Metal", "Paint_Green"])
     for x, label in ((-4.5, "LAGOS ISLAND\nIKOYI"), (4.5, "LEKKI\nVICTORIA ISLAND")):
         t = text_mesh(f"SignText_{'L' if x < 0 else 'R'}", label, 0.62, "Paint_White", parent=gantry)
-        t.rotation_euler = (math.pi / 2, 0, math.pi)
-        t.location = (x, -0.33, 7.6)
+        t.rotation_euler = (math.pi / 2, 0, 0)          # reads from the front (-Y), the side drivers see
+        t.location = (x, -0.42, 7.6)
     props.append(gantry)
 
     # Danfo-style minibus: yellow with black bands (a generic Lagos bus shape, no brand).
     bm = bmesh.new()
-    add_box(bm, (0, 0, 1.35), (2.0, 5.0, 1.9), mat=0)
-    add_box(bm, (0, -2.2, 0.95), (2.0, 0.9, 1.1), mat=0)
-    for z in (0.75, 1.5):
-        add_box(bm, (0, 0, z), (2.04, 5.04, 0.12), mat=1)
-    add_box(bm, (0, -0.2, 1.85), (2.04, 4.2, 0.6), mat=2)
-    for wx, wy in ((0.95, -1.6), (-0.95, -1.6), (0.95, 1.6), (-0.95, 1.6)):
-        add_cylinder(bm, (wx, wy, 0.38), 0.38, 0.28, 12, mat=3, axis="X")
-    props.append(prop_object("Danfo", bm, ["Paint_Yellow", "Paint_Black", "Glass", "Tyre"]))
+    side = [(-2.45, 0.42), (-2.50, 0.85), (-2.36, 1.12), (-1.78, 1.98), (-1.45, 2.14), (2.28, 2.16), (2.46, 2.02), (2.50, 0.42)]
+    xs = (-1.0, -0.96, 0.96, 1.0)
+    rows = []
+    for x in xs:                                                # side profile swept across, edges tucked in
+        k = 0.97 if abs(x) == 1.0 else 1.0
+        rows.append([Vector((x, y * k, 1.28 + (z - 1.28) * k)) for y, z in side])
+    vs = [[bm.verts.new(q) for q in r] for r in rows]
+    m = len(side)
+    for a, b in zip(vs, vs[1:]):
+        for j in range(m):
+            bm.faces.new((a[j], b[j], b[(j + 1) % m], a[(j + 1) % m]))
+    bm.faces.new(vs[0])
+    bm.faces.new(list(reversed(vs[-1])))
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    for s in (1, -1):
+        add_box(bm, (s * 0.985, 0.15, 1.10), (0.06, 4.55, 0.10), mat=1)            # black bands
+        add_box(bm, (s * 0.985, 0.15, 0.80), (0.06, 4.55, 0.05), mat=1)
+        for y0, y1 in ((-1.45, -0.75), (-0.65, 0.35), (0.45, 1.35), (1.45, 2.15)):
+            add_box(bm, (s * 0.985, (y0 + y1) / 2, 1.62), (0.05, y1 - y0, 0.56), mat=2)
+        add_box(bm, (s * 0.72, -2.49, 0.86), (0.26, 0.05, 0.20), mat=4)             # headlights
+        add_box(bm, (s * 0.84, 2.46, 0.98), (0.16, 0.05, 0.34), mat=5)              # tail lights
+        add_box(bm, (s * 1.12, -1.72, 1.42), (0.20, 0.08, 0.24), mat=1)             # mirrors
+        for wy in (-1.6, 1.6):
+            add_cylinder(bm, (s * 0.90, wy, 0.35), 0.35, 0.24, 16, mat=3, axis="X")
+            add_cylinder(bm, (s * 1.015, wy, 0.35), 0.18, 0.03, 12, mat=4, axis="X")
+    add_box(bm, (0, 2.44, 1.66), (1.6, 0.05, 0.5), mat=2)
+    screen = add_box(bm, (0, 0, 0), (1.72, 0.04, 0.78), mat=2)
+    tilt = Matrix.Translation((0, -2.085, 1.56)) @ Matrix.Rotation(math.atan2(0.58, 0.86) * -1, 4, "X")
+    bmesh.ops.transform(bm, matrix=tilt, verts=screen)
+    for s in (-2.52, 2.50):
+        add_box(bm, (0, s, 0.46), (1.96, 0.12, 0.18), mat=1)                        # bumpers
+    props.append(prop_object("Danfo", bm, ["Paint_Yellow", "Paint_Black", "Glass", "Tyre", "Metal", "Paint_Red"]))
+
+    # Roadside seller: painted kiosk with a serving hatch, goods on the counter and a big parasol.
+    bm = bmesh.new()
+    add_box(bm, (0, 0, 1.15), (2.2, 1.6, 2.3), mat=0)
+    add_box(bm, (0, -0.1, 2.36), (2.6, 2.2, 0.08), mat=2)
+    add_box(bm, (0, -0.79, 1.55), (1.7, 0.06, 0.9), mat=1)
+    add_box(bm, (0, -1.0, 1.05), (2.0, 0.45, 0.06), mat=2)
+    for k in range(7):
+        add_box(bm, (-0.8 + k * 0.27, -1.0, 1.19), (0.16, 0.16, 0.22), mat=(3, 4, 5)[k % 3])
+    add_cylinder(bm, (2.1, -0.9, 1.15), 0.025, 2.3, 6, mat=2)
+    res = bmesh.ops.create_cone(bm, cap_ends=False, segments=8, radius1=1.35, radius2=0.04, depth=0.5,
+                                matrix=Matrix.Translation((2.1, -0.9, 2.45)))
+    for k, f in enumerate(sorted({f for v in res["verts"] for f in v.link_faces}, key=lambda f: math.atan2(
+            f.calc_center_median().y + 0.9, f.calc_center_median().x - 2.1))):
+        f.material_index = 3 if k % 2 else 5
+    add_box(bm, (2.1, -0.9, 0.38), (1.1, 0.7, 0.76), mat=1)
+    for k in range(6):
+        add_box(bm, (1.72 + (k % 3) * 0.36, -1.08 + (k // 3) * 0.34, 0.84), (0.28, 0.26, 0.16), mat=(4, 3, 5)[k % 3])
+    props.append(prop_object("Kiosk", bm, ["Paint_Green", "Bark", "Metal", "Paint_Yellow", "Paint_Red", "Paint_White"]))
+
+    # Power pole: two crossarms with insulators and a transformer drum.
+    bm = bmesh.new()
+    add_cylinder(bm, (0, 0, 4.6), 0.15, 9.2, 8, mat=0, radius2=0.10)
+    for z, w in ((8.8, 2.2), (8.0, 1.7)):
+        add_box(bm, (0, 0, z), (w, 0.12, 0.14), mat=0)
+        for k in (-0.45, -0.18, 0.18, 0.45):
+            add_cylinder(bm, (w * k, 0, z + 0.17), 0.05, 0.2, 6, mat=1)
+    add_cylinder(bm, (0.42, 0, 6.7), 0.28, 0.9, 10, mat=2)
+    props.append(prop_object("PowerPole", bm, ["Bark", "Paint_White", "Metal"]))
 
     # Traffic cone.
     bm = bmesh.new()
@@ -570,6 +619,55 @@ def build_props():
     add_box(bm, (0, 0, 0.02), (0.42, 0.42, 0.04), mat=1)
     props.append(prop_object("Cone", bm, ["Paint_Red", "Paint_Black"]))
     return props
+
+
+def frond(bm, root, angle, rise, length, mat):
+    """One palm leaf: a folded ribbon that climbs, then droops. UV v runs from stem to tip."""
+    d = Vector((math.cos(angle), math.sin(angle), 0))
+    across = Vector((-d.y, d.x, 0))
+    rows = []
+    for i in range(7):
+        s = i / 6
+        c = root + d * (length * (s - 0.12 * s * s)) + Vector((0, 0, rise * 1.5 * s - (1.5 + rise) * s * s * 1.25))
+        w = 0.62 * (0.55 + 0.45 * math.sin(math.pi * min(1.0, s * 0.9 + 0.12)))
+        drop = Vector((0, 0, w * 0.45))
+        rows.append([c - across * w - drop, c, c + across * w - drop])
+    strip(bm, rows, False, mat=mat, uv=lambda ri, cj: (cj / 2.0, 0.01 + 0.98 * ri / 6.0))
+
+
+def leaf_cloud(bm, rng, centre, radii, count, size, mat):
+    """Leafy sprays spread evenly over an ellipsoid, each a tilted square that Unity cuts to leaf shapes."""
+    uv = bm.loops.layers.uv.verify()
+    for k in range(count):
+        z = 1 - 2 * (k + 0.5) / count
+        a = k * 2.399963
+        r = math.sqrt(1 - z * z)
+        out = Vector((r * math.cos(a), r * math.sin(a), z))
+        depth = rng.uniform(0.55, 1.0)
+        c = centre + Vector((out.x * radii[0], out.y * radii[1], out.z * radii[2])) * depth
+        n = (out + Vector((rng.uniform(-0.7, 0.7), rng.uniform(-0.7, 0.7), rng.uniform(-0.3, 0.8)))).normalized()
+        u = n.cross(Vector((0, 0, 1)) if abs(n.z) < 0.9 else Vector((1, 0, 0))).normalized()
+        v = n.cross(u)
+        spin, h = rng.uniform(0, 2 * math.pi), size * rng.uniform(0.8, 1.15) / 2
+        u, v = u * math.cos(spin) + v * math.sin(spin), v * math.cos(spin) - u * math.sin(spin)
+        f = bm.faces.new([bm.verts.new(c + u * h * su + v * h * sv) for su, sv in ((-1, -1), (1, -1), (1, 1), (-1, 1))])
+        f.material_index = mat
+        f.smooth = True
+        for loop, t in zip(f.loops, ((0, 0), (1, 0), (1, 1), (0, 1))):
+            loop[uv].uv = t
+
+
+def leaf_normals(obj, mat, centre):
+    """Lights a crown as one soft round shape: leaf normals point away from its centre."""
+    me = obj.data
+    normals = [None] * len(me.loops)
+    for poly in me.polygons:
+        for li in poly.loop_indices:
+            if poly.material_index == mat:
+                normals[li] = (me.vertices[me.loops[li].vertex_index].co - centre).normalized()
+            else:
+                normals[li] = Vector(me.corner_normals[li].vector)
+    me.normals_split_custom_set(normals)
 
 
 def prop_object(name, bm, mats):
@@ -594,7 +692,7 @@ def prop_placements(points, fr):
         yaw = unity_yaw(l * side * -1)
         place("StreetLight", p + l * side * hw, yaw)
     import build_osm_track as osm
-    for i in range(4, n, 8):             # trees and shrubs on the verge, both sides
+    for i in range(4, n, 6):             # trees and shrubs on the verge, both sides
         p, (t, l) = points[i], fr[i]
         if p.z > 0.3:
             continue
@@ -603,11 +701,13 @@ def prop_placements(points, fr):
             spot.z = 0.0
             if in_lagoon(spot) or (abs(spot.x - CROSS_ROAD_X) < 12 and spot.y > 600):
                 continue
-            place("PalmTree" if ((i // 8) + (side > 0)) % 2 else "ShadeTree", spot, rng.uniform(0, 360))
+            place("ShadeTree" if ((i // 6) + (side > 0)) % 3 == 0 else "PalmTree", spot, rng.uniform(0, 360))
             bush = p + t * 12.0 + l * side * (osm.PAVE_OUT + rng.uniform(0.8, 2.5))
             bush.z = 0.0
             if not in_lagoon(bush) and rng.random() < 0.7:
                 place("Bush", bush, rng.uniform(0, 360))
+    place_street_life(points, fr, place, osm.PAVE_OUT, rng,
+                      lambda q: in_lagoon(q) or (abs(q.x - CROSS_ROAD_X) < 14 and q.y > 600))
     for i in (60, 150, 300, 420, 520, 610, 700, 820):
         if i >= n:
             continue
@@ -625,6 +725,29 @@ def prop_placements(points, fr):
         lane = -3.5 if k % 2 else 3.5
         place("Danfo", Vector((CROSS_ROAD_X + lane, y, 0)), 0 if lane > 0 else 180)
     return out
+
+
+def place_street_life(points, fr, place, pave_out, rng, blocked):
+    """Kiosks, parked danfos and power poles behind the walkway: a few per stretch, never crowded."""
+    n = len(points)
+    for i in range(10, n, 13):
+        p, (t, l) = points[i], fr[i]
+        if p.z > 0.3:
+            continue
+        pole = p + l * (pave_out + 6.5)
+        if not blocked(pole):
+            place("PowerPole", Vector((pole.x, pole.y, 0)), unity_yaw(t))
+    for k, i in enumerate(range(22, n, 37)):
+        p, (t, l) = points[i], fr[i]
+        side = 1 if k % 2 else -1
+        spot = p + l * side * (pave_out + 1.4)
+        if p.z > 0.3 or blocked(spot):
+            continue
+        if k % 3 == 2:
+            q = p + l * side * (pave_out + 5.6)
+            place("Danfo", Vector((q.x, q.y, 0)), unity_yaw(t * -side) + rng.uniform(-4, 4))
+        else:
+            place("Kiosk", Vector((spot.x, spot.y, 0)), unity_yaw(l * -side))
 
 
 def unity_yaw(direction):

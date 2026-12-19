@@ -9,6 +9,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 5651271681350384378}
+  - component: {fileID: 7181767746863184672}
   m_Layer: 0
   m_Name: PF_Danfo
   m_TagString: Untagged
@@ -32,6 +33,26 @@ Transform:
   - {fileID: 2905959010244964168}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!205 &7181767746863184672
+LODGroup:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1774873861241871640}
+  serializedVersion: 3
+  m_LocalReferencePoint: {x: 0, y: 1.08, z: 0.00999999}
+  m_Size: 5.14
+  m_FadeMode: 0
+  m_AnimateCrossFading: 0
+  m_LastLODIsBillboard: 0
+  m_LODs:
+  - screenRelativeHeight: 0.008
+    fadeTransitionWidth: 0
+    renderers:
+    - renderer: {fileID: 548211018165045712}
+  m_Enabled: 1
+  m_GlobalIlluminationLOD: 0
 --- !u!1 &2078990398135523870
 GameObject:
   m_ObjectHideFlags: 0
@@ -103,6 +124,8 @@ MeshRenderer:
   - {fileID: 2100000, guid: a1649bb63064fd340938e5bbcc36d2b1, type: 2}
   - {fileID: 2100000, guid: 3756874a0a5f63e4db71669429c9ee82, type: 2}
   - {fileID: 2100000, guid: a21fbf1028f0a1b468536c3dfe705009, type: 2}
+  - {fileID: 2100000, guid: 5cbb664b2e2be8845a057d5de84720c4, type: 2}
+  - {fileID: 2100000, guid: 1a35e7ea0b07faa4bbfee1ebdb410293, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -145,5 +168,5 @@ BoxCollider:
   m_ProvidesContacts: 0
   m_Enabled: 1
   serializedVersion: 3
-  m_Size: {x: 2.18, y: 2.3, z: 5.17}
-  m_Center: {x: 0, y: 1.15, z: 0.06500006}
+  m_Size: {x: 2.44, y: 2.16, z: 5.14}
+  m_Center: {x: 0, y: 1.08, z: 0.00999999}

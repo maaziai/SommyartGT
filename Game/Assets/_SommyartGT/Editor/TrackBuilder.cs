@@ -97,18 +97,18 @@ namespace SommyartGT.EditorTools
             {
                 // Real photographed sky; turn the sun to where the sun is in the photo.
                 RenderSettings.skybox = RealTextures.Sky(out Vector3 toSun);
-                toSun.y = Mathf.Clamp(toSun.y, 0.28f, 0.6f);    // keep long golden shadows, never noon-flat
+                toSun.y = Mathf.Clamp(toSun.y, 0.28f, 0.8f);    // afternoon sun: clear shadows, never overhead
                 sun.transform.rotation = Quaternion.LookRotation(-toSun.normalized);
             }
             else
             {
                 RenderSettings.skybox = VisualStyle.Sky();
             }
-            RenderSettings.ambientIntensity = 1.1f;
+            RenderSettings.ambientIntensity = VisualStyle.DayAmbient;
             DynamicGI.UpdateEnvironment();   // ambient light and reflections come from the new sky
-            RenderSettings.fogStartDistance = 260f;
+            RenderSettings.fogStartDistance = 120f;
             RenderSettings.fogEndDistance = fogEnd;
-            RenderSettings.fogColor = VisualStyle.FogColour;   // warm evening harmattan haze
+            RenderSettings.fogColor = VisualStyle.FogColour;   // distance fades into pale blue haze
 
             // Track geometry.
             var track = (GameObject)PrefabUtility.InstantiatePrefab(glb);
@@ -264,23 +264,28 @@ namespace SommyartGT.EditorTools
         private static Dictionary<string, Material> EnsureMaterials()
         {
             Directory.CreateDirectory(Path.Combine(Path.GetDirectoryName(Application.dataPath), TexDir));
-            Texture2D road = TextureGen.Ensure(TexDir + "/T_Road_Lagos_BaseColor.png", 512, 1024, TextureGen.Road);
-            Texture2D asphaltN = TextureGen.Ensure(TexDir + "/T_Asphalt_Normal.png", 256, 256, TextureGen.AsphaltNormal, normalMap: true);
+            Texture2D road = TextureGen.Ensure(TexDir + "/T_Road_LagosWorn_BaseColor.png", 1024, 2048, SurfaceGen.Road);
+            Texture2D flat = TextureGen.Ensure(TexDir + "/T_Flat_Normal.png", 4, 4, SurfaceGen.FlatNormal, normalMap: true);
             Texture2D concrete = TextureGen.Ensure(TexDir + "/T_Concrete_BaseColor.png", 256, 256, TextureGen.Concrete);
             Texture2D grass = TextureGen.Ensure(TexDir + "/T_Ground_BaseColor.png", 256, 256, TextureGen.Ground);
             Texture2D windows = TextureGen.Ensure(TexDir + "/T_Windows_BaseColor.png", 256, 256, TextureGen.Windows);
-            Texture2D facade = TextureGen.Ensure(TexDir + "/T_Facade_Bay_BaseColor.png", 128, 128, TextureGen.FacadeBay);
-            Texture2D curtain = TextureGen.Ensure(TexDir + "/T_Facade_Glass_BaseColor.png", 128, 128, TextureGen.CurtainWall);
-            Texture2D shopfront = TextureGen.Ensure(TexDir + "/T_Shopfront_BaseColor.png", 128, 128, TextureGen.Shopfront);
-            Texture2D balcony = TextureGen.Ensure(TexDir + "/T_Facade_Balcony_BaseColor.png", 128, 128, TextureGen.FacadeBalcony);
-            Texture2D paving = TextureGen.Ensure(TexDir + "/T_Paving_BaseColor.png", 256, 256, TextureGen.Paving);
+            Texture2D facade = TextureGen.Ensure(TexDir + "/T_FacadeSheet_BaseColor.png", 1024, 1024, SurfaceGen.Facade);
+            Texture2D curtain = TextureGen.Ensure(TexDir + "/T_TowerSheet_BaseColor.png", 1024, 1024, SurfaceGen.Tower);
+            Texture2D shopfront = TextureGen.Ensure(TexDir + "/T_ShopRow_BaseColor.png", 4096, 512, SurfaceGen.ShopRow);
+            Texture2D balcony = TextureGen.Ensure(TexDir + "/T_BalconySheet_BaseColor.png", 1024, 1024, SurfaceGen.Balcony);
+            Texture2D frond = TextureGen.Ensure(TexDir + "/T_PalmFrond_Cutout.png", 512, 1024, SurfaceGen.PalmFrond, cutout: true);
+            Texture2D spray = TextureGen.Ensure(TexDir + "/T_LeafSpray_Cutout.png", 512, 512, SurfaceGen.LeafSpray, cutout: true);
+            var sheet = new Vector2(1f / SurfaceGen.Bays, 1f / SurfaceGen.Bays);   // a wall sheet covers 4 bays by 4 floors
+            Texture2D paving = TextureGen.Ensure(TexDir + "/T_Paver_BaseColor.png", 512, 512, SurfaceGen.Paver);
+            Texture2D barrier = TextureGen.Ensure(TexDir + "/T_Barrier_BaseColor.png", 256, 1024, SurfaceGen.Barrier);
+            Texture2D patches = TextureGen.Ensure(TexDir + "/T_GrassPatches_Detail.png", 256, 256, SurfaceGen.GrassPatches);
             Texture2D waves = TextureGen.Ensure(TexDir + "/T_Water_Waves_Normal.png", 256, 256, TextureGen.WaterNormal, normalMap: true);
 
             var mats = new Dictionary<string, Material>
             {
-                ["Road"] = MaterialLibrary.Lit(MatDir + "/M_Road_Lagos.mat", Color.white, 0f, 0.32f, baseMap: road, normalMap: asphaltN),
+                ["Road"] = MaterialLibrary.Lit(MatDir + "/M_Road_Lagos.mat", new Color(1f, 0.94f, 0.85f), 0f, 0.20f, baseMap: road, normalMap: flat, tiling: new Vector2(1f, 10f / SurfaceGen.RoadTileMetres)),
                 ["Shoulder"] = MaterialLibrary.Lit(MatDir + "/M_Shoulder.mat", new Color(0.78f, 0.78f, 0.76f), 0f, 0.1f, baseMap: concrete, tiling: new Vector2(1f, 4f)),
-                ["Barrier"] = MaterialLibrary.Lit(MatDir + "/M_JerseyBarrier.mat", new Color(0.92f, 0.92f, 0.9f), 0f, 0.12f, baseMap: concrete),
+                ["Barrier"] = MaterialLibrary.Lit(MatDir + "/M_JerseyBarrier.mat", Color.white, 0f, 0.15f, baseMap: barrier, normalMap: flat),
                 ["Concrete"] = MaterialLibrary.Lit(MatDir + "/M_Concrete_Bridge.mat", new Color(0.8f, 0.8f, 0.78f), 0f, 0.1f, baseMap: concrete, tiling: new Vector2(4f, 4f)),
                 ["Ground"] = MaterialLibrary.Lit(MatDir + "/M_Ground_Lagos.mat", Color.white, 0f, 0.05f, baseMap: grass),
                 ["Sand"] = MaterialLibrary.Lit(MatDir + "/M_Sand.mat", new Color(0.66f, 0.58f, 0.42f), 0f, 0.1f),
@@ -301,21 +306,22 @@ namespace SommyartGT.EditorTools
                 ["Gold"] = MaterialLibrary.Lit(MatDir + "/M_Gold.mat", new Color(0.83f, 0.65f, 0.2f), 1f, 0.7f),
                 ["Lamp"] = MaterialLibrary.Lit(MatDir + "/M_StreetLamp.mat", new Color(1f, 0.92f, 0.75f), 0f, 0.8f, emission: new Color(1f, 0.82f, 0.55f) * 2f),
                 ["Bark"] = MaterialLibrary.Lit(MatDir + "/M_PalmBark.mat", new Color(0.4f, 0.3f, 0.2f), 0f, 0.1f),
-                ["Leaves"] = MaterialLibrary.Lit(MatDir + "/M_PalmLeaves.mat", new Color(0.17f, 0.3f, 0.11f), 0f, 0.3f),
+                ["PalmFrond"] = MaterialLibrary.Leaf(MatDir + "/M_PalmFrond.mat", frond, Color.white),
+                ["Foliage"] = MaterialLibrary.Leaf(MatDir + "/M_Foliage.mat", spray, Color.white),
                 ["BillboardPanel"] = MaterialLibrary.Lit(MatDir + "/M_Billboard_Default.mat", Color.white, 0f, 0.3f),
                 ["Glass"] = MaterialLibrary.Lit(MatDir + "/M_VehicleGlass_Dark.mat", new Color(0.05f, 0.07f, 0.08f), 0.2f, 0.95f),
                 ["Tyre"] = MaterialLibrary.Lit(MatDir + "/M_Tyre_Prop.mat", new Color(0.03f, 0.03f, 0.03f), 0f, 0.1f),
-                ["Shopfront"] = MaterialLibrary.Lit(MatDir + "/M_Shopfront.mat", Color.white, 0.2f, 0.55f, baseMap: shopfront),
+                ["Shopfront"] = MaterialLibrary.Lit(MatDir + "/M_Shopfront.mat", Color.white, 0.1f, 0.5f, baseMap: shopfront, tiling: new Vector2(1f / 8f, 1f)),
                 ["Paving"] = MaterialLibrary.Lit(MatDir + "/M_Paving.mat", Color.white, 0f, 0.15f, baseMap: paving),
                 ["WaterTank"] = MaterialLibrary.Lit(MatDir + "/M_WaterTank.mat", new Color(0.05f, 0.05f, 0.06f), 0f, 0.45f),
-                ["Balcony_White"] = MaterialLibrary.Lit(MatDir + "/M_Facade_Balcony_White.mat", new Color(0.95f, 0.94f, 0.9f), 0f, 0.25f, baseMap: balcony),
-                ["Balcony_Sand"] = MaterialLibrary.Lit(MatDir + "/M_Facade_Balcony_Sand.mat", new Color(0.86f, 0.76f, 0.6f), 0f, 0.2f, baseMap: balcony),
+                ["Balcony_White"] = MaterialLibrary.Lit(MatDir + "/M_Facade_Balcony_White.mat", new Color(0.95f, 0.94f, 0.9f), 0f, 0.25f, baseMap: balcony, tiling: sheet),
+                ["Balcony_Sand"] = MaterialLibrary.Lit(MatDir + "/M_Facade_Balcony_Sand.mat", new Color(0.86f, 0.76f, 0.6f), 0f, 0.2f, baseMap: balcony, tiling: sheet),
                 // Facades for the real OpenStreetMap buildings: one texture tile is one window bay by one floor.
-                ["Facade_Sand"] = MaterialLibrary.Lit(MatDir + "/M_Facade_Sand.mat", new Color(0.86f, 0.77f, 0.62f), 0f, 0.2f, baseMap: facade),
-                ["Facade_White"] = MaterialLibrary.Lit(MatDir + "/M_Facade_White.mat", new Color(0.95f, 0.94f, 0.91f), 0f, 0.25f, baseMap: facade),
-                ["Facade_Terracotta"] = MaterialLibrary.Lit(MatDir + "/M_Facade_Terracotta.mat", new Color(0.78f, 0.5f, 0.36f), 0f, 0.2f, baseMap: facade),
-                ["Facade_Cream"] = MaterialLibrary.Lit(MatDir + "/M_Facade_Cream.mat", new Color(0.93f, 0.87f, 0.7f), 0f, 0.2f, baseMap: facade),
-                ["Facade_Glass"] = MaterialLibrary.Lit(MatDir + "/M_Facade_Glass.mat", new Color(0.62f, 0.75f, 0.82f), 0.7f, 0.9f, baseMap: curtain,
+                ["Facade_Sand"] = MaterialLibrary.Lit(MatDir + "/M_Facade_Sand.mat", new Color(0.86f, 0.77f, 0.62f), 0f, 0.2f, baseMap: facade, tiling: sheet),
+                ["Facade_White"] = MaterialLibrary.Lit(MatDir + "/M_Facade_White.mat", new Color(0.95f, 0.94f, 0.91f), 0f, 0.25f, baseMap: facade, tiling: sheet),
+                ["Facade_Terracotta"] = MaterialLibrary.Lit(MatDir + "/M_Facade_Terracotta.mat", new Color(0.90f, 0.66f, 0.52f), 0f, 0.2f, baseMap: facade, tiling: sheet),
+                ["Facade_Cream"] = MaterialLibrary.Lit(MatDir + "/M_Facade_Cream.mat", new Color(0.93f, 0.87f, 0.7f), 0f, 0.2f, baseMap: facade, tiling: sheet),
+                ["Facade_Glass"] = MaterialLibrary.Lit(MatDir + "/M_Facade_Glass.mat", new Color(0.82f, 0.92f, 0.98f), 0.35f, 0.88f, baseMap: curtain, tiling: sheet,
                     emission: new Color(0.12f, 0.1f, 0.06f)),
                 ["Ground_Urban"] = MaterialLibrary.Lit(MatDir + "/M_Ground_Urban.mat", new Color(0.66f, 0.62f, 0.55f), 0f, 0.08f, baseMap: concrete),
                 ["Roof"] = MaterialLibrary.Lit(MatDir + "/M_Roof_Concrete.mat", new Color(0.6f, 0.58f, 0.55f), 0f, 0.1f, baseMap: concrete),
@@ -324,8 +330,8 @@ namespace SommyartGT.EditorTools
             {
                 // Photo-scanned CC0 surfaces from Poly Haven on top of the lane markings and props.
                 RealTextures.DressRoad(mats["Road"]);
-                RealTextures.Dress(mats["Shoulder"], "concrete_floor_02", new Vector2(1f, 6f), new Color(0.86f, 0.85f, 0.82f));
-                RealTextures.Dress(mats["Barrier"], "concrete_floor_02", new Vector2(2f, 1f), new Color(0.95f, 0.95f, 0.93f));
+                RealTextures.Dress(mats["Shoulder"], "concrete_floor_02", new Vector2(1f, 1.6f), new Color(0.92f, 0.88f, 0.80f));
+                RealTextures.DressGrass(mats["Ground"], patches);
                 RealTextures.Dress(mats["Concrete"], "concrete_floor_02", new Vector2(4f, 4f), new Color(0.88f, 0.88f, 0.86f));
                 RealTextures.Dress(mats["Sand"], "coast_sand_01", new Vector2(40f, 40f), Color.white);
                 // Open ground in the city: dusty laterite and sand, not lawn.
@@ -375,11 +381,29 @@ namespace SommyartGT.EditorTools
                     if (child.name == "SignGantry" || child.name == "StreetLight" || child.name == "Bush") bc.enabled = false;   // poles matter; shrubs are soft
                 }
                 if (child.name == "StreetLight") AddLampLights(go);
+                AddDistanceCull(go, child.name);
                 string path = $"{PropPrefabDir}/PF_{child.name}.prefab";
                 result[child.name] = PrefabUtility.SaveAsPrefabAsset(go, path);
                 UnityEngine.Object.DestroyImmediate(go);
             }
             return result;
+        }
+
+        /// <summary>
+        /// Roadside props stop drawing once they are only a few pixels tall. The quality preset's LOD bias
+        /// scales the distance: a palm goes at about 290 m on Low and 580 m on Medium.
+        /// </summary>
+        private static void AddDistanceCull(GameObject prop, string name)
+        {
+            float smallest = name switch
+            {
+                "PalmTree" => 0.012f, "ShadeTree" => 0.012f, "StreetLight" => 0.012f,
+                "Bush" => 0.008f, "Cone" => 0.006f, "Danfo" => 0.008f, _ => 0f
+            };
+            if (smallest <= 0f) return;
+            var group = prop.AddComponent<LODGroup>();
+            group.SetLODs(new[] { new LOD(smallest, prop.GetComponentsInChildren<Renderer>(true)) });
+            group.RecalculateBounds();
         }
 
         private static void AddLampLights(GameObject light)

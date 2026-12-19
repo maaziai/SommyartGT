@@ -66,7 +66,7 @@ namespace SommyartGT.UI
         /// </summary>
         public static string StartHint(string scheme)
         {
-            if (string.IsNullOrEmpty(scheme) && Gamepad.all.Count == 0 && TouchControls.ShouldShow) return TouchHint;
+            if (TipKind(scheme) == "touch") return TouchHint;
             if (string.IsNullOrEmpty(scheme)) scheme = Gamepad.all.Count > 0 ? "Gamepad" : "Keyboard";
             if (scheme == "Gamepad") return "R2 accelerate    L2 brake    Left stick steer    START pause";
             var controls = new SommyartGTControls();
@@ -77,6 +77,16 @@ namespace SommyartGT.UI
                           $"{KeyFor(controls.asset, "Pause", scheme)} pause";
             controls.Dispose();
             return hint;
+        }
+
+        /// <summary>
+        /// Which tips fit the player: "touch", "gamepad" or "keyboard". A phone always gets the touch tips:
+        /// Android lists some built-in sensors as gamepads, so a listed gamepad does not mean one is in use.
+        /// </summary>
+        public static string TipKind(string scheme)
+        {
+            if (string.IsNullOrEmpty(scheme) && TouchControls.ShouldShow) return "touch";
+            return scheme == "Gamepad" || (string.IsNullOrEmpty(scheme) && Gamepad.all.Count > 0) ? "gamepad" : "keyboard";
         }
 
         private static string TouchHint => (GameSettings.TouchSteerTilt ? "Tilt to steer" : "Hold < or > to steer") + "    Hold GO to accelerate    BRAKE to slow down    II pause";

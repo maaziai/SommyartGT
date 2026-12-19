@@ -17,24 +17,33 @@ namespace SommyartGT.UI
     /// </summary>
     public class TouchControls : MonoBehaviour, IVehicleInputSource
     {
-        private class HoldButton : MonoBehaviour, IPointerDownHandler, IPointerUpHandler, IPointerExitHandler
+        private class HoldButton : MonoBehaviour, IPointerDownHandler, IPointerUpHandler, IPointerEnterHandler, IPointerExitHandler
         {
             public bool Held;
             public Action Pressed;
-            private Image _image;
-            private Color _idle;
-
-            private void Awake()
-            {
-                _image = GetComponent<Image>();
-                _idle = _image.color;
-            }
+            public Image face;
+            public Color idle, active;
+            private PointerEventData _slid;
 
             public void OnPointerDown(PointerEventData e)
             {
-                Held = true;
-                _image.color = _idle * 1.8f;
+                Press();
                 Pressed?.Invoke();
+            }
+
+            // A thumb that slides from one driving button to the next presses the next one.
+            public void OnPointerEnter(PointerEventData e)
+            {
+                if (Pressed != null || e.pointerPress == null || e.pointerPress == gameObject) return;
+                HoldButton from = e.pointerPress.GetComponent<HoldButton>();
+                if (from == null || from.Pressed != null) return;
+                _slid = e;
+                Press();
+            }
+
+            private void Update()
+            {
+                if (_slid != null && _slid.pointerPress == null) Release();   // lifted after sliding here
             }
 
             public void OnPointerUp(PointerEventData e) => Release();
@@ -42,10 +51,19 @@ namespace SommyartGT.UI
 
             private void OnDisable() => Release();   // hidden while held: no pointer-up will come
 
+            private void Press()
+            {
+                Held = true;
+                face.color = active;
+                transform.localScale = Vector3.one * 0.95f;
+            }
+
             private void Release()
             {
                 Held = false;
-                _image.color = _idle;
+                _slid = null;
+                if (face != null) face.color = idle;
+                transform.localScale = Vector3.one;
             }
         }
 
@@ -68,16 +86,20 @@ namespace SommyartGT.UI
             }
             Canvas canvas = UIKit.CreateCanvas("TouchControls", 15);
             canvas.transform.SetParent(transform, false);
-            Transform root = canvas.transform;
-            var c = new Color(1f, 1f, 1f, 0.16f);
+            Transform root = UIKit.Rect("Safe", canvas.transform).Fill();
+            root.gameObject.AddComponent<SafeArea>();
 
-            _left = Make(root, "<", new Vector2(0f, 0f), new Vector2(60f, 60f), new Vector2(220f, 220f), c);
-            _right = Make(root, ">", new Vector2(0f, 0f), new Vector2(310f, 60f), new Vector2(220f, 220f), c);
-            _throttle = Make(root, "GO", new Vector2(1f, 0f), new Vector2(-60f, 60f), new Vector2(200f, 300f), new Color(0.2f, 0.9f, 0.4f, 0.22f));
-            _brake = Make(root, "BRAKE", new Vector2(1f, 0f), new Vector2(-290f, 60f), new Vector2(200f, 200f), new Color(1f, 0.2f, 0.2f, 0.22f));
-            _handbrake = Make(root, "HAND\nBRAKE", new Vector2(1f, 0f), new Vector2(-290f, 290f), new Vector2(160f, 120f), c);
-            HoldButton cam = Make(root, "CAM", new Vector2(1f, 1f), new Vector2(-60f, -140f), new Vector2(120f, 90f), c);
-            HoldButton pause = Make(root, "II", new Vector2(0.5f, 1f), new Vector2(0f, -140f), new Vector2(110f, 90f), c);
+            // Steering under the left thumb, pedals under the right; the middle of the screen stays clear.
+            _left = Round(root, "<", HudArt.Chevron, new Vector2(0f, 0f), new Vector2(44f, 44f), 196f, 0.46f);
+            _right = Round(root, ">", HudArt.Chevron, new Vector2(0f, 0f), new Vector2(264f, 44f), 196f, 0.46f);
+            _right.transform.Find("Icon").localRotation = Quaternion.Euler(0f, 0f, 180f);
+            _throttle = Pedal(root, "GO", new Vector2(-44f, 44f), new Vector2(164f, 258f), new Color(0.10f, 0.78f, 0.42f, 0.85f));
+            _brake = Pedal(root, "BRAKE", new Vector2(-232f, 44f), new Vector2(176f, 176f), new Color(0.90f, 0.14f, 0.16f, 0.85f));
+            _handbrake = Round(root, "HANDBRAKE", null, new Vector2(1f, 0f), new Vector2(-258f, 244f), 124f, 0f);
+            Text drift = UIKit.Label("Label", _handbrake.transform, "DRIFT", 26, TextAnchor.MiddleCenter, Brand.White, FontStyle.BoldAndItalic);
+            drift.rectTransform.Fill();
+            HoldButton pause = Round(root, "II", HudArt.Pause, new Vector2(1f, 1f), new Vector2(-28f, -24f), 84f, 0.46f);
+            HoldButton cam = Round(root, "CAM", HudArt.Camera, new Vector2(1f, 1f), new Vector2(-128f, -24f), 84f, 0.50f);
 
             RaceManager.PlayerView view = race.Players[0];
             view.input.TouchOverlay = this;
@@ -102,13 +124,43 @@ namespace SommyartGT.UI
             _right.gameObject.SetActive(!tilt);
         }
 
-        private static HoldButton Make(Transform parent, string label, Vector2 anchor, Vector2 position, Vector2 size, Color colour)
+        private static HoldButton Round(Transform parent, string name, Sprite icon, Vector2 anchor, Vector2 position, float size, float iconSize)
         {
-            Image img = UIKit.Panel(label, parent, colour);
-            img.rectTransform.At(anchor, position, size);
-            Text t = UIKit.Label("Label", img.transform, label, 40, TextAnchor.MiddleCenter, new Color(1f, 1f, 1f, 0.8f), FontStyle.Bold);
-            t.rectTransform.Fill();
-            return img.gameObject.AddComponent<HoldButton>();
+            Image face = UIKit.Panel(name, parent, new Color(0.03f, 0.035f, 0.045f, 0.34f));
+            face.sprite = HudArt.Disc;
+            face.rectTransform.At(anchor, position, new Vector2(size, size));
+            Image ring = UIKit.Panel("Ring", face.transform, new Color(1f, 1f, 1f, 0.55f));
+            ring.sprite = HudArt.Ring;
+            ring.raycastTarget = false;
+            ring.rectTransform.Fill();
+            if (icon != null)
+            {
+                Image i = UIKit.Panel("Icon", face.transform, new Color(1f, 1f, 1f, 0.9f));
+                i.sprite = icon;
+                i.raycastTarget = false;
+                i.rectTransform.At(new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.one * (size * iconSize));
+            }
+            return Hold(face, new Color(0.78f, 0.06f, 0.09f, 0.70f));
+        }
+
+        private static HoldButton Pedal(Transform parent, string name, Vector2 position, Vector2 size, Color active)
+        {
+            Image face = UIKit.Panel(name, parent, new Color(0.92f, 0.94f, 0.97f, 0.34f));
+            face.sprite = HudArt.Pedal;
+            face.rectTransform.At(new Vector2(1f, 0f), position, size);
+            Text t = UIKit.Label("Label", face.transform, name, 28, TextAnchor.MiddleCenter, Brand.White, FontStyle.BoldAndItalic);
+            t.rectTransform.Place(new Vector2(0f, 0.05f), new Vector2(1f, 0.28f));
+            UIKit.Shadow(t);
+            return Hold(face, active);
+        }
+
+        private static HoldButton Hold(Image face, Color active)
+        {
+            var b = face.gameObject.AddComponent<HoldButton>();
+            b.face = face;
+            b.idle = face.color;
+            b.active = active;
+            return b;
         }
 
         public VehicleInputState ReadInput()

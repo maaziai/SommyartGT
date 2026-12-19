@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using SommyartGT.Core;
 using SommyartGT.Racing;
 using SommyartGT.Vehicles;
 using UnityEngine;
@@ -18,7 +19,9 @@ namespace SommyartGT.UI
             public RaceManager.PlayerView view;
             public RectTransform root;
             public Text speed, gear, lap, time, best, position, checkpoint, tag, centre, aids, damage, hint;
-            public Image rpmFill, rpmRedline;
+            public Image rpmFill;
+            public string tips;             // kind of driving tips on show, empty when there are none
+            public bool driven, dismissed;
             public RectTransform mapDots;
             public readonly List<Image> dots = new List<Image>();
             public float centreUntil;
@@ -64,7 +67,7 @@ namespace SommyartGT.UI
         {
             var h = new PlayerHud { view = view };
             h.root = UIKit.Rect($"P{view.index + 1}", _canvas.transform);
-            if (count == 1) h.root.Fill();
+            if (count == 1) h.root.Fill().gameObject.AddComponent<SafeArea>();
             else h.root.Place(new Vector2(view.index * 0.5f, 0f), new Vector2(view.index * 0.5f + 0.5f, 1f));
             if (count > 1)
             {
@@ -76,62 +79,73 @@ namespace SommyartGT.UI
                 }
             }
             float s = count > 1 ? 0.8f : 1f;
+            // On a phone both bottom corners belong to the thumbs, so the map and speed move up.
+            bool touch = count == 1 && TouchControls.ShouldShow;
 
-            // Top left: position and lap.
-            Image tl = UIKit.Panel("TopLeft", h.root, Brand.CarbonPanel);
-            tl.rectTransform.At(new Vector2(0f, 1f), new Vector2(24f, -24f), new Vector2(360f, 190f) * s);
-            h.position = UIKit.Label("Position", tl.transform, "1/1", (int)(64 * s), TextAnchor.UpperLeft, Brand.White, FontStyle.Bold);
-            h.position.rectTransform.Place(new Vector2(0f, 0.45f), Vector2.one, new Vector2(20f, 0f), new Vector2(-10f, -6f));
-            h.lap = UIKit.Label("Lap", tl.transform, "LAP 1/3", (int)(30 * s), TextAnchor.LowerLeft, Brand.Silver);
-            h.lap.rectTransform.Place(Vector2.zero, new Vector2(1f, 0.45f), new Vector2(20f, 8f), new Vector2(-10f, 0f));
-            h.checkpoint = UIKit.Label("Checkpoint", tl.transform, "", (int)(22 * s), TextAnchor.LowerRight, Brand.Dim);
-            h.checkpoint.rectTransform.Place(Vector2.zero, new Vector2(1f, 0.45f), new Vector2(10f, 8f), new Vector2(-16f, 0f));
+            // Top left: position and lap. No panels: outlined numbers keep the road in view.
+            h.position = Number("Position", h.root, "1/1", (int)(76 * s), TextAnchor.UpperLeft, Brand.White);
+            h.position.rectTransform.At(new Vector2(0f, 1f), new Vector2(34f, -18f), new Vector2(300f, 92f) * s);
+            h.lap = Number("Lap", h.root, "LAP 1/3", (int)(30 * s), TextAnchor.UpperLeft, Brand.White);
+            h.lap.rectTransform.At(new Vector2(0f, 1f), new Vector2(38f, -18f - 88f * s), new Vector2(220f, 38f) * s);
+            h.checkpoint = Number("Checkpoint", h.root, "", (int)(22 * s), TextAnchor.UpperLeft, Brand.Silver);
+            h.checkpoint.rectTransform.At(new Vector2(0f, 1f), new Vector2(38f, -18f - 126f * s), new Vector2(220f, 30f) * s);
 
-            // Top right: timers.
-            Image tr = UIKit.Panel("TopRight", h.root, Brand.CarbonPanel);
-            tr.rectTransform.At(new Vector2(1f, 1f), new Vector2(-24f, -24f), new Vector2(380f, 130f) * s);
-            h.time = UIKit.Label("Time", tr.transform, "00:00.000", (int)(44 * s), TextAnchor.UpperRight, Brand.White, FontStyle.Bold);
-            h.time.rectTransform.Place(new Vector2(0f, 0.45f), Vector2.one, new Vector2(10f, 0f), new Vector2(-20f, -6f));
-            h.best = UIKit.Label("Best", tr.transform, "BEST --:--.---", (int)(24 * s), TextAnchor.LowerRight, Brand.Gold);
-            h.best.rectTransform.Place(Vector2.zero, new Vector2(1f, 0.45f), new Vector2(10f, 8f), new Vector2(-20f, 0f));
+            // Timers: top right, or top centre on a phone where pause and camera have the corner.
+            Vector2 timerAt = touch ? new Vector2(0.5f, 1f) : Vector2.one;
+            TextAnchor timerAlign = touch ? TextAnchor.UpperCenter : TextAnchor.UpperRight;
+            float timerX = touch ? 0f : -34f;
+            h.time = Number("Time", h.root, "00:00.000", (int)((touch ? 38 : 46) * s), timerAlign, Brand.White);
+            h.time.rectTransform.At(timerAt, new Vector2(timerX, -18f), new Vector2(460f, 56f) * s);
+            h.best = Number("Best", h.root, "BEST --:--.---", (int)((touch ? 20 : 24) * s), timerAlign, Brand.Gold);
+            h.best.rectTransform.At(timerAt, new Vector2(timerX, -18f - (touch ? 46f : 58f) * s), new Vector2(560f, 34f) * s);
 
             // Player tag under the timers.
-            h.tag = UIKit.Label("Tag", h.root, count > 1 ? $"PLAYER {view.index + 1}" : "", (int)(26 * s), TextAnchor.UpperRight,
-                view.index == 0 ? Brand.Red : new Color(0.3f, 0.55f, 1f), FontStyle.Bold);
-            h.tag.rectTransform.At(new Vector2(1f, 1f), new Vector2(-28f, -24f - 136f * s), new Vector2(300f, 40f));
+            h.tag = Number("Tag", h.root, count > 1 ? $"PLAYER {view.index + 1}" : "", (int)(26 * s), TextAnchor.UpperRight,
+                view.index == 0 ? Brand.Red : new Color(0.3f, 0.55f, 1f));
+            h.tag.rectTransform.At(new Vector2(1f, 1f), new Vector2(-34f, -18f - 96f * s), new Vector2(300f, 40f));
 
-            // Bottom right: speedometer.
-            Image br = UIKit.Panel("Speedo", h.root, Brand.CarbonPanel);
-            br.rectTransform.At(new Vector2(1f, 0f), new Vector2(-24f, 24f), new Vector2(380f, 200f) * s);
-            h.speed = UIKit.Label("Speed", br.transform, "0", (int)(88 * s), TextAnchor.MiddleRight, Brand.White, FontStyle.Bold);
-            h.speed.rectTransform.Place(new Vector2(0f, 0.3f), new Vector2(0.72f, 1f), Vector2.zero, new Vector2(0f, -6f));
-            Text unit = UIKit.Label("Unit", br.transform, "km/h", (int)(24 * s), TextAnchor.LowerLeft, Brand.Dim);
-            unit.rectTransform.Place(new Vector2(0.74f, 0.42f), new Vector2(1f, 0.75f));
-            h.gear = UIKit.Label("Gear", br.transform, "N", (int)(64 * s), TextAnchor.MiddleCenter, Brand.Red, FontStyle.Bold);
-            h.gear.rectTransform.Place(new Vector2(0.74f, 0.55f), new Vector2(1f, 1f));
-            Image rpmBg = UIKit.Panel("RpmBar", br.transform, new Color(0.2f, 0.2f, 0.22f));
-            rpmBg.rectTransform.Place(new Vector2(0.05f, 0.12f), new Vector2(0.95f, 0.26f));
-            h.rpmFill = UIKit.Panel("Fill", rpmBg.transform, Brand.Silver);
-            h.rpmFill.rectTransform.Fill();
-            h.rpmFill.type = Image.Type.Filled;
-            h.rpmFill.fillMethod = Image.FillMethod.Horizontal;
-            h.rpmFill.sprite = WhiteSprite();
-            h.aids = UIKit.Label("Aids", br.transform, "", (int)(18 * s), TextAnchor.LowerLeft, Brand.Gold);
-            h.aids.rectTransform.Place(new Vector2(0.05f, 0.0f), new Vector2(0.95f, 0.12f));
-            h.damage = UIKit.Label("Damage", br.transform, "", (int)(18 * s), TextAnchor.LowerRight, Brand.Dim);
-            h.damage.rectTransform.Place(new Vector2(0.05f, 0.0f), new Vector2(0.95f, 0.12f));
+            // Speedometer: a round dial whose rim is the rev counter, gear above, speed across the middle.
+            float d = (touch ? 196f : 272f) * s;
+            Image dial = UIKit.Panel("Speedo", h.root, new Color(0.02f, 0.025f, 0.035f, 0.42f));
+            dial.sprite = HudArt.Disc;
+            dial.raycastTarget = false;
+            if (touch) dial.rectTransform.At(Vector2.one, new Vector2(-28f, -128f), new Vector2(d, d));
+            else dial.rectTransform.At(new Vector2(1f, 0f), new Vector2(-34f, 30f), new Vector2(d, d));
+            Sweep("RpmTrack", dial.transform, new Color(1f, 1f, 1f, 0.20f)).fillAmount = GaugeSweep;
+            h.rpmFill = Sweep("RpmFill", dial.transform, Brand.White);
+            h.gear = Number("Gear", dial.transform, "N", (int)(d * 0.17f), TextAnchor.MiddleCenter, Brand.Gold);
+            h.gear.rectTransform.Place(new Vector2(0.2f, 0.66f), new Vector2(0.8f, 0.88f));
+            h.speed = Number("Speed", dial.transform, "0", (int)(d * 0.34f), TextAnchor.MiddleCenter, Brand.White);
+            h.speed.rectTransform.Place(new Vector2(0.05f, 0.32f), new Vector2(0.93f, 0.70f));
+            Text unit = Number("Unit", dial.transform, "km/h", (int)(d * 0.095f), TextAnchor.MiddleCenter, Brand.Silver);
+            unit.rectTransform.Place(new Vector2(0.2f, 0.20f), new Vector2(0.8f, 0.33f));
+            h.aids = Number("Aids", dial.transform, "", (int)(d * 0.07f), TextAnchor.MiddleCenter, Brand.Gold);
+            h.aids.rectTransform.Place(new Vector2(0.1f, 0.09f), new Vector2(0.9f, 0.19f));
+            h.damage = Number("Damage", dial.transform, "", (int)(20 * s), touch ? TextAnchor.UpperRight : TextAnchor.LowerRight, Brand.White);
+            if (touch) h.damage.rectTransform.At(new Vector2(1f, 0f), new Vector2(0f, -32f), new Vector2(260f, 28f));
+            else h.damage.rectTransform.At(Vector2.one, new Vector2(0f, 32f), new Vector2(260f, 28f));
 
-            // Bottom left: mini-map.
-            Image mapBg = UIKit.Panel("MiniMap", h.root, Brand.CarbonPanel);
-            mapBg.rectTransform.At(new Vector2(0f, 0f), new Vector2(24f, 24f), new Vector2(280f, 280f) * s);
+            // Mini-map: round, with the whole circuit inside the circle.
+            float m = (touch ? 196f : 252f) * s;
+            Image mapBg = UIKit.Panel("MiniMap", h.root, new Color(0.02f, 0.025f, 0.035f, 0.42f));
+            mapBg.sprite = HudArt.Disc;
+            mapBg.raycastTarget = false;
+            if (touch) mapBg.rectTransform.At(new Vector2(0f, 1f), new Vector2(34f, -182f), new Vector2(m, m));
+            else mapBg.rectTransform.At(Vector2.zero, new Vector2(34f, 30f), new Vector2(m, m));
+            Image rim = UIKit.Panel("Rim", mapBg.transform, new Color(1f, 1f, 1f, 0.55f));
+            rim.sprite = HudArt.Ring;
+            rim.raycastTarget = false;
+            rim.rectTransform.Fill();
             RawImage map = UIKit.Picture("Track", mapBg.transform, _mapTexture);
-            map.rectTransform.Place(Vector2.zero, Vector2.one, new Vector2(10f, 10f), new Vector2(-10f, -10f));
+            map.rectTransform.Place(new Vector2(0.14f, 0.14f), new Vector2(0.86f, 0.86f));
             h.mapDots = map.rectTransform;
             foreach (RacerProgress r in _race.Racers)
             {
                 Image dot = UIKit.Panel("Dot", h.mapDots, r == view.racer ? Brand.Red
                     : r.playerIndex >= 0 ? new Color(0.3f, 0.55f, 1f) : Brand.White);
-                float size = r == view.racer ? 16f : 11f;
+                float size = r == view.racer ? 18f : 12f;
+                dot.sprite = HudArt.Disc;
+                dot.raycastTarget = false;
                 dot.rectTransform.anchorMin = dot.rectTransform.anchorMax = Vector2.zero;
                 dot.rectTransform.sizeDelta = new Vector2(size, size) * s;
                 h.dots.Add(dot);
@@ -143,20 +157,49 @@ namespace SommyartGT.UI
             h.centre.rectTransform.Place(new Vector2(0f, 0.55f), new Vector2(1f, 0.8f));
             UIKit.Shadow(h.centre, 4f);
 
-            // Controls reminder under the countdown; fades out a few seconds after GO.
+            // Driving tips under the countdown, only until the player has driven with them or tapped them away.
             string scheme = view.input != null ? view.input.controlScheme : "";
-            h.hint = UIKit.Label("ControlsHint", h.root, ControlsGuide.StartHint(scheme), (int)(26 * s),
-                TextAnchor.MiddleCenter, Brand.White, FontStyle.Bold);
-            h.hint.rectTransform.Place(new Vector2(0.05f, 0.36f), new Vector2(0.95f, 0.46f));
+            string kind = ControlsGuide.TipKind(scheme);
+            h.tips = GameSettings.TipsSeen(kind) ? "" : kind;
+            h.hint = UIKit.Label("ControlsHint", h.root, ControlsGuide.StartHint(scheme) + (kind == "touch" ? "\n<size=20>Tap here to hide</size>" : ""),
+                (int)(26 * s), TextAnchor.MiddleCenter, Brand.White, FontStyle.Bold);
+            h.hint.rectTransform.Place(new Vector2(0.2f, 0.75f), new Vector2(0.8f, 0.86f));
             UIKit.Shadow(h.hint, 3f);
+            if (kind == "touch")
+            {
+                h.hint.raycastTarget = true;
+                h.hint.gameObject.AddComponent<Button>().onClick.AddListener(() =>
+                {
+                    h.dismissed = true;
+                    GameSettings.MarkTipsSeen(kind);
+                });
+            }
             return h;
         }
 
-        private static Sprite _white;
-        private static Sprite WhiteSprite()
+        private const float GaugeSweep = 0.75f;   // the dial runs three quarters of the way round
+
+        private static Text Number(string name, Transform parent, string text, int size, TextAnchor align, Color colour)
         {
-            if (_white == null) _white = Sprite.Create(Texture2D.whiteTexture, new Rect(0, 0, 4, 4), Vector2.one * 0.5f);
-            return _white;
+            Text t = UIKit.Label(name, parent, text, size, align, colour, FontStyle.BoldAndItalic);
+            t.horizontalOverflow = HorizontalWrapMode.Overflow;
+            UIKit.Shadow(t);
+            return t;
+        }
+
+        /// <summary>An arc round the dial that fills clockwise from the lower left.</summary>
+        private static Image Sweep(string name, Transform parent, Color colour)
+        {
+            Image img = UIKit.Panel(name, parent, colour);
+            img.sprite = HudArt.Gauge;
+            img.raycastTarget = false;
+            img.type = Image.Type.Filled;
+            img.fillMethod = Image.FillMethod.Radial360;
+            img.fillOrigin = (int)Image.Origin360.Bottom;
+            img.fillClockwise = true;
+            img.rectTransform.Fill();
+            img.rectTransform.localRotation = Quaternion.Euler(0f, 0f, -45f);
+            return img;
         }
 
         private void BuildMapTexture()
@@ -233,21 +276,27 @@ namespace SommyartGT.UI
             {
                 RacerProgress r = h.view.racer;
                 VehicleController car = r.Car;
-                // Controls reminder: shown through the countdown and the first 5 s of racing.
-                float hintAlpha = _race.Phase is RacePhase.Loading or RacePhase.Countdown ? 1f
+                // Driving tips: shown through the countdown and the first 5 s of racing.
+                if (car.SpeedKmh > 20f) h.driven = true;
+                if (h.tips != "" && h.driven && _race.Phase == RacePhase.Racing && _race.Clock > 6f)
+                {
+                    GameSettings.MarkTipsSeen(h.tips);
+                    h.tips = "";
+                }
+                float hintAlpha = h.tips == "" || h.dismissed ? 0f : _race.Phase is RacePhase.Loading or RacePhase.Countdown ? 1f
                     : _race.Phase == RacePhase.Racing ? Mathf.Clamp01(6f - _race.Clock) : 0f;
                 h.hint.color = new Color(1f, 1f, 1f, hintAlpha);
                 h.hint.enabled = hintAlpha > 0f;
                 h.speed.text = Mathf.RoundToInt(car.SpeedKmh).ToString();
                 h.gear.text = car.Gearbox != null ? car.Gearbox.GearLabel : "N";
                 float rpm01 = Mathf.InverseLerp(car.spec.idleRpm, car.spec.maxRpm, car.EngineRpm);
-                h.rpmFill.fillAmount = rpm01;
-                h.rpmFill.color = rpm01 > 0.92f ? Brand.Red : rpm01 > 0.8f ? Brand.Gold : Brand.Silver;
+                h.rpmFill.fillAmount = rpm01 * GaugeSweep;
+                h.rpmFill.color = rpm01 > 0.92f ? Brand.Red : rpm01 > 0.8f ? Brand.Gold : Brand.White;
                 string aids = (car.AbsActive ? "ABS " : "") + (car.TcsActive ? "TCS " : "") + (car.EscActive ? "ESC" : "");
                 h.aids.text = (car.automaticGearbox ? "AUTO  " : "MANUAL  ") + aids;
                 h.damage.text = car.Health < 0.995f ? $"DAMAGE {Mathf.RoundToInt((1f - car.Health) * 100f)}%" : "";
 
-                h.position.text = _race.TotalLaps > 0 || field > 1 ? $"{r.Position}<size=32>/{field}</size>" : "PRACTICE";
+                h.position.text = _race.TotalLaps > 0 || field > 1 ? $"{r.Position}<size=36>/{field}</size>" : "PRACTICE";
                 int laps = _race.TotalLaps;
                 h.lap.text = laps > 0 ? $"LAP {Mathf.Min(r.CurrentLap, laps)}/{laps}" : $"LAP {r.CurrentLap}";
                 h.checkpoint.text = $"CP {r.CheckpointsThisLap}/{_race.track.checkpointCount}";

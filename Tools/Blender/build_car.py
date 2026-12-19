@@ -21,6 +21,7 @@ import sys
 import bmesh
 import bpy
 from mathutils import Matrix, Vector
+from mathutils.bvhtree import BVHTree
 
 # ---------------------------------------------------------------------------------------------
 # Presets. Keyframes are (u, value) with u = 0 at the nose and 1 at the tail.
@@ -81,8 +82,9 @@ PRESETS = {
     ),
 }
 
-RINGS_PTS = 36          # points around each body cross-section
-STATIONS = 48           # cross-sections along the length
+RINGS_PTS = 44          # points around each body cross-section
+STATIONS = 52           # cross-sections along the length
+ARCH_GAP = 0.042        # clearance between tyre and wheel arch
 SECTION_EXP = 4.0       # superellipse exponent: higher is boxier
 
 
@@ -222,23 +224,43 @@ def lathe_x(bm, profile, segments, mat_index=0):
 # ---------------------------------------------------------------------------------------------
 # Body
 # ---------------------------------------------------------------------------------------------
+def bump(x, centre, width):
+    return math.exp(-((x - centre) / width) ** 2)
+
+
 def body_section(p, u):
     hw = lerp_keys(p["half_width"], u)
     zb = lerp_keys(p["bottom"], u)
     zt = lerp_keys(p["top"], u)
     zc, hh = (zb + zt) / 2, (zt - zb) / 2
+    uf, ur = p["front_axle_u"], p["rear_axle_u"]
+    arches = bump(u, uf, 0.085) + bump(u, ur, 0.10)
+    doors = max(0.0, min(1.0, (u - uf - 0.06) / 0.08)) * max(0.0, min(1.0, (ur - 0.06 - u) / 0.08))
+    near = min(1.0, arches)
+    exponent = SECTION_EXP + 4.0 * near                                 # squarer shoulders where the wheels sit
+    crest = max(0.0, 2 * p["wheel_r"] + ARCH_GAP + 0.05 - zt) * near    # wings rise clear of the arch openings
     pts = []
     for i in range(RINGS_PTS):
         t = 2 * math.pi * i / RINGS_PTS
         c, s = math.cos(t), math.sin(t)
-        x = hw * spow(c, 2 / SECTION_EXP)
-        z = zc + hh * spow(s, 2 / SECTION_EXP)
-        x *= 1.0 - 0.07 * max(0.0, s)   # tumblehome: the upper flank leans in
+        nx, nz = spow(c, 2 / exponent), spow(s, 2 / exponent)
+        x = hw * nx
+        z = zc + hh * nz
+        x *= 1.0 - 0.09 * max(0.0, s)                                   # tumblehome: the upper flank leans in
+        side = bump(abs(nx), 1.0, 0.12)
+        x += math.copysign(side * (0.014 * bump(nz, 0.50, 0.16)          # shoulder crease along the flank
+                                   - 0.045 * doors * bump(nz, -0.12, 0.42)  # scalloped doors
+                                   + 0.012 * arches), nx)                # muscular haunches
+        if s > 0:                                                        # wings crown over the wheels
+            k = max(0.0, min(1.0, (abs(nx) - 0.35) / 0.25))
+            z += s * (crest * k * k * (3 - 2 * k) + 0.015 * arches * bump(abs(nx), 0.78, 0.22))
+            if u < p["cabin_start"]:                                    # bonnet: two soft ridges, lower centre
+                z += 0.016 * bump(abs(nx), 0.42, 0.09) * min(1.0, u / 0.15)
         pts.append((x, z))
     return pts
 
 
-def loft(bm, sections, ys, cap=True):
+def loft(bm, sections, ys, cap=True, cap_bulge=1.0):
     rings = []
     for pts, y in zip(sections, ys):
         rings.append([bm.verts.new((x, y, z)) for x, z in pts])
@@ -247,21 +269,35 @@ def loft(bm, sections, ys, cap=True):
         for i in range(n):
             bm.faces.new((a[i], a[(i + 1) % n], b[(i + 1) % n], b[i]))
     if cap:
-        for ring, flip in ((rings[0], True), (rings[-1], False)):
-            centre = Vector((0, 0, 0))
-            for v in ring:
-                centre += v.co
-            centre /= len(ring)
-            cv = bm.verts.new(centre)
+        # Rounded ends: shrinking rings that bulge out a little, so nose and tail are not flat discs.
+        for pts, y, out, flip in ((sections[0], ys[0], -1, True), (sections[-1], ys[-1], 1, False)):
+            cx = sum(x for x, _ in pts) / n
+            cz = sum(z for _, z in pts) / n
+            prev = rings[0] if flip else rings[-1]
+            for scale, bulge in ((0.86, 0.018), (0.55, 0.030), (0.2, 0.034)):
+                ring = [bm.verts.new((cx + (x - cx) * scale, y + out * bulge * cap_bulge, cz + (z - cz) * scale)) for x, z in pts]
+                for i in range(n):
+                    bm.faces.new((prev[i], prev[(i + 1) % n], ring[(i + 1) % n], ring[i]))
+                prev = ring
+            cv = bm.verts.new((cx, y + out * 0.035 * cap_bulge, cz))
             for i in range(n):
-                verts = (ring[i], ring[(i + 1) % n], cv)
-                bm.faces.new(tuple(reversed(verts)) if flip else verts)
+                bm.faces.new((prev[i], prev[(i + 1) % n], cv))
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
 
 
+def stations(n):
+    """Cross-section positions, closer together at the nose and tail where the shape turns fastest."""
+    out = []
+    for i in range(n):
+        t = i / (n - 1)
+        out.append(0.72 * t + 0.28 * (0.5 - 0.5 * math.cos(math.pi * t)))
+    return out
+
+
 def build_body(p):
+    """Returns the body with its arches cut, and a search tree of the uncut skin for fitting details to it."""
     y0 = -p["length"] / 2
-    us = [i / (STATIONS - 1) for i in range(STATIONS)]
+    us = stations(STATIONS)
     bm = bmesh.new()
     loft(bm, [body_section(p, u) for u in us], [y0 + u * p["length"] for u in us])
     body = new_object("Body", bm, ["Paint"])
@@ -269,11 +305,15 @@ def build_body(p):
     mod.levels = 1
     mod.render_levels = 1
     apply_modifiers(body)
+    skin_bm = bmesh.new()
+    skin_bm.from_mesh(body.data)
+    skin = BVHTree.FromBMesh(skin_bm)
+    skin_bm.free()
 
     # Wheel arches: cut a cylinder slightly larger than the tyre at each wheel.
     for name, x, y, w in wheel_layout(p):
         bm = bmesh.new()
-        cylinder_x(bm, (math.copysign(1.15, x), y, p["wheel_r"]), p["wheel_r"] + 0.06, 0.9, segments=32)
+        cylinder_x(bm, (math.copysign(1.15, x), y, p["wheel_r"]), p["wheel_r"] + ARCH_GAP, 1.2, segments=48)
         cutter = new_object("Cutter_" + name, bm, ["Trim"])
         mod = body.modifiers.new("Arch_" + name, "BOOLEAN")
         mod.operation = "DIFFERENCE"
@@ -281,18 +321,68 @@ def build_body(p):
         mod.solver = "EXACT"
         apply_modifiers(body)
         bpy.data.objects.remove(cutter)
-    smooth(body)
+    # The cut also leaves the cylinder wall inside the body: the arch liners replace it.
+    bm = bmesh.new()
+    bm.from_mesh(body.data)
+    inner = [f for f in bm.faces if any(
+        abs(math.hypot(f.calc_center_median().y - y, f.calc_center_median().z - p["wheel_r"]) - (p["wheel_r"] + ARCH_GAP)) < 0.012
+        and abs(f.normal.x) < 0.2 and abs(f.calc_center_median().x) > 0.5
+        and f.normal.y * (y - f.calc_center_median().y) + f.normal.z * (p["wheel_r"] - f.calc_center_median().z) > 0   # faces the hub
+        and (f.calc_center_median().x > 0) == (x > 0) for _, x, y, _ in wheel_layout(p))]
+    bmesh.ops.delete(bm, geom=inner, context="FACES")
+    bm.to_mesh(body.data)
+    bm.free()
+    smooth(body, 50)
     uv_unwrap(body)
-    return body
+    return body, skin
 
 
-def cabin_section(p, u, belt):
-    h = lerp_keys(p["cabin_h"], u)
-    w = p["cabin_w"] * (0.985 if p["cabin_start"] < u < p["cabin_end"] else 0.9)
+def patch(bm, skin, fn, nu, nv, direction, offset, mat=0):
+    """A panel that lies on the body: fn(s, t) gives start points outside the car (s, t in 0..1), and
+    each one is dropped onto the skin along direction. Lamps, grilles and shut lines all use this."""
+    d = Vector(direction).normalized()
+    grid = []
+    for i in range(nu + 1):
+        row = []
+        for j in range(nv + 1):
+            hit, normal, _, _ = skin.ray_cast(Vector(fn(i / nu, j / nv)), d)
+            if hit is None:
+                row.append(None)
+                continue
+            if normal.dot(d) > 0:
+                normal = -normal
+            row.append(bm.verts.new(hit + normal * offset))
+        grid.append(row)
+    for i in range(nu):
+        for j in range(nv):
+            quad = [grid[i][j], grid[i + 1][j], grid[i + 1][j + 1], grid[i][j + 1]]
+            if None in quad:
+                continue
+            f = bm.faces.new(quad)
+            f.normal_update()
+            if f.normal.dot(d) > 0:
+                f.normal_flip()
+            f.material_index = mat
+            f.smooth = True
+
+
+def quad_fn(a, b, c, d):
+    """Bilinear panel outline with corners a, b, c, d (a-b along s at t=0, d-c along s at t=1)."""
+    a, b, c, d = (Vector(v) for v in (a, b, c, d))
+    return lambda s, t: a.lerp(b, s).lerp(d.lerp(c, s), t)
+
+
+# Angles round the glasshouse, right to left. The columns between them become painted sill, side
+# glass, roof rail and roof, so every edge between glass and metal follows a clean line.
+CABIN_ANGLES = (0, 3, 16, 32, 44, 56, 72, 90, 108, 124, 136, 148, 164, 177, 180)
+
+
+def cabin_section(p, u, belt, extra):
+    h = lerp_keys(p["cabin_h"], u) + extra
+    w = p["cabin_w"] * 0.985
     pts = []
-    n = 16
-    for i in range(n + 1):
-        t = math.pi * i / n
+    for deg in CABIN_ANGLES:
+        t = math.radians(deg)
         c, s = math.cos(t), math.sin(t)
         lean = 1.0 - (1.0 - p["roof_ratio"]) * s     # glasshouse narrows to the roof
         pts.append((w * spow(c, 2 / 3.0) * lean, belt + h * spow(s, 2 / 3.0)))
@@ -300,37 +390,55 @@ def cabin_section(p, u, belt):
     return pts
 
 
-def build_cabin(p):
+def skin_z(skin, x, y, fallback):
+    hit = skin.ray_cast(Vector((x, y, 3.0)), Vector((0, 0, -1)))[0]
+    return hit.z if hit is not None else fallback
+
+
+def build_cabin(p, skin):
     y0 = -p["length"] / 2
-    n = 20
+    n = 22
     us = [p["cabin_start"] + (p["cabin_end"] - p["cabin_start"]) * i / (n - 1) for i in range(n)]
-    sections, ys = [], []
-    for u in us:
-        belt = lerp_keys(p["top"], u) - 0.02
-        sections.append(cabin_section(p, u, belt))
-        ys.append(y0 + u * p["length"])
+    heights = [lerp_keys(p["cabin_h"], u) for u in us]
+    top = max(heights)
+    roof = [k for k, h in enumerate(heights) if h > top * 0.86]
+    roof_a, roof_b = roof[0], roof[-1]
+    pillar = (roof_a + roof_b) // 2 + 2
     bm = bmesh.new()
-    loft(bm, sections, ys)
+    rings = []
+    for u in us:
+        # The glasshouse stands on the body skin, so its sill never hangs over the doors.
+        y, zt = y0 + u * p["length"], lerp_keys(p["top"], u)
+        belt = skin_z(skin, p["cabin_w"] * 0.985, y, zt - 0.05) - 0.012
+        rings.append([bm.verts.new((x, y, z)) for x, z in cabin_section(p, u, belt, max(0.0, zt - belt))])
+    m = len(rings[0])
+    GLASS, PAINT, TRIM = 0, 1, 2
+    for k in range(n - 1):
+        for i in range(m):
+            f = bm.faces.new((rings[k][i], rings[k][(i + 1) % m], rings[k + 1][(i + 1) % m], rings[k + 1][i]))
+            col = min(i, 13 - i) if i < 14 else -1
+            if col <= 0:
+                mat = PAINT
+            elif col in (1, 2):                                  # side windows with a black centre pillar
+                mat = TRIM if k == pillar else GLASS if 2 <= k <= n - 5 else PAINT
+            elif col == 3:
+                mat = PAINT                                      # pillars and roof rail, one sweep front to back
+            elif roof_a <= k < roof_b:
+                mat = PAINT
+            elif k == 0:
+                mat = PAINT                                      # cowl: lies in the bonnet, so it must match it
+            else:
+                mat = GLASS if k <= n - 4 else PAINT
+            f.material_index = mat
+    for ring in (rings[0], rings[-1]):
+        f = bm.faces.new(ring)
+        f.material_index = PAINT
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
     cabin = new_object("Cabin", bm, ["Glass", "Paint", "Trim"])
     mod = cabin.modifiers.new("Subsurf", "SUBSURF")
-    mod.levels = 1
+    mod.levels = 2
     apply_modifiers(cabin)
-
-    # Roof and sills are painted; the rest is glass with black frames near the pillars.
-    mesh = cabin.data
-    roof_y_mid = y0 + (p["cabin_start"] + p["cabin_end"]) / 2 * p["length"]
-    for poly in mesh.polygons:
-        c = poly.center
-        belt = lerp_keys(p["top"], (c.y - y0) / p["length"])
-        if poly.normal.z > 0.88 and abs(c.y - roof_y_mid) < p["length"] * 0.12:
-            poly.material_index = 1
-        elif c.z < belt + 0.035:
-            poly.material_index = 1
-        elif abs(c.x) < 0.05 and poly.normal.z < 0.5:
-            poly.material_index = 2
-        else:
-            poly.material_index = 0
-    smooth(cabin, 50)
+    smooth(cabin, 60)
     uv_unwrap(cabin)
     return cabin
 
@@ -350,101 +458,212 @@ def body_point(p, u):
     return lerp_keys(p["half_width"], u), lerp_keys(p["bottom"], u), lerp_keys(p["top"], u)
 
 
-def build_trim(p):
+def build_trim(p, skin):
+    """Black parts and shut lines, all fitted to the body skin. Slots: Trim, Chrome."""
     L, y0 = p["length"], -p["length"] / 2
     bm = bmesh.new()
-    hw0, zb0, zt0 = body_point(p, 0.02)
-    box(bm, (0, y0 + 0.16, zb0 - 0.03), (hw0 * 1.75, 0.24, 0.025))                    # front splitter
-    box(bm, (0, y0 + 0.02, (zb0 + zt0) / 2 - 0.03), (hw0 * 1.1, 0.06, (zt0 - zb0) * 0.45))  # grille
-    hw1, zb1, zt1 = body_point(p, 0.98)
-    box(bm, (0, y0 + L - 0.12, zb1 + 0.04), (hw1 * 1.7, 0.28, 0.10))                    # diffuser
-    side_y0, side_y1 = y0 + p["front_axle_u"] * L + 0.45, y0 + p["rear_axle_u"] * L - 0.45
+    front, back = y0 - 1.0, y0 + L + 1.0
+    hwn, zb, zt = body_point(p, 0.02)
+    lo, hi = zb + 0.02, zb + (zt - zb) * 0.58
+    # Nose: wide centre grille with bars, and a corner intake each side.
+    patch(bm, skin, quad_fn((-hwn * 0.50, front, lo), (hwn * 0.50, front, lo), (hwn * 0.40, front, hi), (-hwn * 0.40, front, hi)),
+          16, 6, (0, 1, 0), 0.004)
+    for k in range(3):
+        z = lo + (hi - lo) * (k + 1) / 4
+        patch(bm, skin, quad_fn((-hwn * 0.43, front, z - 0.004), (hwn * 0.43, front, z - 0.004), (hwn * 0.43, front, z + 0.004),
+                                (-hwn * 0.43, front, z + 0.004)), 16, 1, (0, 1, 0), 0.010, 1)
     for side in (1, -1):
-        hw, zb, _ = body_point(p, 0.5)
-        box(bm, (side * (hw - 0.05), (side_y0 + side_y1) / 2, zb + 0.05), (0.06, side_y1 - side_y0, 0.06))
-    for side in (1, -1):                                                              # exhaust tips
-        cylinder_y(bm, (side * 0.45, y0 + L - 0.02, zb1 + 0.08), 0.045, 0.14)
-    # Wheel-arch liners: a dark open tube round each tyre, so the arches read as deep wells
-    # instead of showing the hollow inside of the body. Faces point inwards (seen from outside).
+        patch(bm, skin, quad_fn((side * hwn * 0.60, front, lo), (side * hwn * 0.94, front, lo + 0.02),
+                                (side * hwn * 0.90, front, hi), (side * hwn * 0.56, front, hi - 0.03)), 8, 5, (0, 1, 0), 0.004)
+    # Front splitter: a thin blade with the outline of the nose.
+    us = [0.0, 0.01, 0.025, 0.045, 0.07, 0.10]
+    edge = [(lerp_keys(p["half_width"], u) * (0.90 + 0.6 * min(u, 0.10)), y0 + u * L - 0.055 * (1 - u / 0.10)) for u in us]
+    outline = [(-x, y) for x, y in reversed(edge)] + edge
+    z = lerp_keys(p["bottom"], 0.06) - 0.008
+    low = [bm.verts.new((x, y, z - 0.014)) for x, y in outline]
+    top = [bm.verts.new((x, y, z)) for x, y in outline]
+    bm.faces.new(low)
+    bm.faces.new(list(reversed(top)))
+    for i in range(len(outline)):
+        j = (i + 1) % len(outline)
+        bm.faces.new((low[j], low[i], top[i], top[j]))
+
+    # Tail: black lower panel with diffuser fins, and paired exhausts.
+    hwt, zbt, ztt = body_point(p, 0.985)
+    mid = zbt + (ztt - zbt) * 0.36
+    patch(bm, skin, quad_fn((-hwt * 0.86, back, zbt + 0.015), (hwt * 0.86, back, zbt + 0.015), (hwt * 0.70, back, mid),
+                            (-hwt * 0.70, back, mid)), 18, 5, (0, -1, 0), 0.004)
+    for k in range(-2, 3):
+        box(bm, (k * 0.17, y0 + L - 0.06, zbt + 0.0), (0.012, 0.26, 0.12))
+    patch(bm, skin, quad_fn((-0.26, back, mid + 0.03), (0.26, back, mid + 0.03), (0.26, back, mid + 0.14), (-0.26, back, mid + 0.14)),
+          6, 3, (0, -1, 0), 0.006, 1)                                                                      # number plate
+    for side in (1, -1):
+        for k in (0, 1):
+            cylinder_y(bm, (side * (0.50 + k * 0.11), y0 + L + 0.01, zbt + 0.07), 0.046, 0.12, 20, 1)
+            cylinder_y(bm, (side * (0.50 + k * 0.11), y0 + L + 0.014, zbt + 0.07), 0.036, 0.12, 20, 0)
+
+    yf, yr = y0 + p["front_axle_u"] * L, y0 + p["rear_axle_u"] * L
+    door_a, door_b = y0 + (p["cabin_start"] + 0.02) * L, min(y0 + (p["cabin_start"] + 0.31) * L, yr - 0.48)
+    for side in (1, -1):
+        out, d = side * 1.6, (-side, 0, 0)
+        _, zbs, zts = body_point(p, 0.5)
+        # Side skirt between the wheels, and a vent behind the front wheel.
+        patch(bm, skin, quad_fn((out, yf + 0.46, zbs + 0.035), (out, yr - 0.46, zbs + 0.035), (out, yr - 0.46, zbs + 0.115),
+                                (out, yf + 0.46, zbs + 0.105)), 18, 2, d, 0.012)
+        patch(bm, skin, quad_fn((out, yf + 0.47, zbs + 0.26), (out, yf + 0.60, zbs + 0.30), (out, yf + 0.54, zbs + 0.46),
+                                (out, yf + 0.47, zbs + 0.46)), 4, 5, d, 0.004)
+        # Door shut lines and handle.
+        seam, low, high = 0.0035, zbs + 0.15, zts - 0.05
+        for y, rake in ((door_a, 0.05), (door_b, -0.06)):
+            patch(bm, skin, quad_fn((out, y - seam, low), (out, y + seam, low), (out, y + rake + seam, high), (out, y + rake - seam, high)),
+                  1, 14, d, 0.003)
+        patch(bm, skin, quad_fn((out, door_a, low - seam), (out, door_b, low - seam), (out, door_b, low + seam), (out, door_a, low + seam)),
+              18, 1, d, 0.003)
+        patch(bm, skin, quad_fn((out, door_b - 0.27, high - 0.11), (out, door_b - 0.10, high - 0.11), (out, door_b - 0.10, high - 0.088),
+                                (out, door_b - 0.27, high - 0.088)), 6, 1, d, 0.014, 1)
+    # Bonnet shut line and two vents.
+    bonnet_a, bonnet_b = y0 + 0.085 * L, y0 + (p["cabin_start"] - 0.01) * L
+    wide = lerp_keys(p["half_width"], 0.2) * 0.66
+    for side in (1, -1):
+        x0, x1 = side * wide * 0.82, side * wide
+        patch(bm, skin, quad_fn((x0 - 0.0035, bonnet_a, 2), (x0 + 0.0035, bonnet_a, 2), (x1 + 0.0035, bonnet_b, 2), (x1 - 0.0035, bonnet_b, 2)),
+              1, 24, (0, 0, -1), 0.003)
+        vy = y0 + (p["front_axle_u"] + 0.05) * L
+        patch(bm, skin, quad_fn((side * 0.22, vy, 2), (side * 0.40, vy + 0.03, 2), (side * 0.38, vy + 0.15, 2), (side * 0.24, vy + 0.12, 2)),
+              5, 4, (0, 0, -1), 0.004)
+    patch(bm, skin, quad_fn((-wide * 0.82, bonnet_a - 0.0035, 2), (wide * 0.82, bonnet_a - 0.0035, 2), (wide * 0.82, bonnet_a + 0.0035, 2),
+                            (-wide * 0.82, bonnet_a + 0.0035, 2)), 20, 1, (0, 0, -1), 0.003)
+
+    # Wheel arches: a dark well that meets the skin exactly, closed behind the wheel, with a slim lip.
     for name, x, y, w in wheel_layout(p):
-        u = (y - y0) / L
-        hw_axle = body_point(p, u)[0]
-        res = bmesh.ops.create_cone(bm, cap_ends=False, segments=28, radius1=p["wheel_r"] + 0.05,
-                                    radius2=p["wheel_r"] + 0.05, depth=0.34)
-        inner, outer = 0.72, hw_axle - 0.08            # from the arch cut inwards edge to just inside the skin
-        m = (Matrix.Translation(Vector((math.copysign((inner + outer) / 2, x), y, p["wheel_r"])))
-             @ Matrix.Rotation(math.pi / 2, 4, "Y") @ Matrix.Diagonal((1.0, 1.0, max(0.05, outer - inner) / 0.34, 1.0)))
-        bmesh.ops.transform(bm, matrix=m, verts=res["verts"])
-        liner_faces = list({f for v in res["verts"] for f in v.link_faces})
-        bmesh.ops.reverse_faces(bm, faces=liner_faces)
-    trim = new_object("Trim", bm, ["Trim"])
-    smooth(trim)
-    return trim
+        side = 1 if x > 0 else -1
+        R, r = p["wheel_r"] + ARCH_GAP, p["wheel_r"]
+        rows = []
+        for i in range(45):
+            a = math.radians(-14 + 208 * i / 44)
+            at = lambda rad: (y + rad * math.cos(a), r + rad * math.sin(a))
+            (ya, za), (yb, zb2) = at(R), at(R + 0.026)
+            h1 = skin.ray_cast(Vector((side * 1.8, ya, za)), Vector((-side, 0, 0)))[0]
+            h2 = skin.ray_cast(Vector((side * 1.8, yb, zb2)), Vector((-side, 0, 0)))[0]
+            if h1 is None or h2 is None or h1.x * side < 0.5 or h2.x * side < 0.5:
+                rows.append(None)
+                continue
+            rows.append([bm.verts.new((side * 0.56, ya, za)), bm.verts.new((h1.x + side * 0.010, ya, za)),
+                         bm.verts.new((h2.x + side * 0.006, yb, zb2))])
+        centre = bm.verts.new((side * 0.56, y, r))
+        for a, b in zip(rows, rows[1:]):
+            if a is None or b is None:
+                continue
+            for j, want in ((0, "in"), (1, "out")):
+                f = bm.faces.new((a[j], a[j + 1], b[j + 1], b[j]))
+                f.normal_update()
+                c = f.calc_center_median()
+                ref = Vector((0, y - c.y, r - c.z)) if want == "in" else Vector((side, 0, 0))
+                if f.normal.dot(ref) < 0:
+                    f.normal_flip()
+                f.smooth = True
+            f = bm.faces.new((a[0], b[0], centre))
+            f.normal_update()
+            if f.normal.x * side < 0:
+                f.normal_flip()
+    return new_object("Trim", bm, ["Trim", "Chrome"])
 
 
-def cylinder_y(bm, center, radius, depth, segments=16):
+def cylinder_y(bm, center, radius, depth, segments=16, mat_index=0):
     result = bmesh.ops.create_cone(bm, cap_ends=True, segments=segments, radius1=radius, radius2=radius, depth=depth)
     m = Matrix.Translation(Vector(center)) @ Matrix.Rotation(math.pi / 2, 4, "X")
     bmesh.ops.transform(bm, matrix=m, verts=result["verts"])
+    for f in {f for v in result["verts"] for f in v.link_faces}:
+        f.material_index = mat_index
 
 
-def build_lights(p):
+def build_lights(p, skin):
+    """Lamp units laid into the skin: a black lens area with bright LED elements on top."""
     L, y0 = p["length"], -p["length"] / 2
     bm = bmesh.new()
-    hw, zb, zt = body_point(p, 0.05)
+    down = (0, 0.35, -1)
+    hw = lerp_keys(p["half_width"], 0.07)
     for side in (1, -1):
-        cx = side * hw * 0.66
-        # Lamp cluster: black housing, clear lens, two chrome projector bowls with glowing cores.
-        box(bm, (cx, y0 + 0.27, zt - 0.068), (hw * 0.42, 0.30, 0.035), rot_x=math.radians(-17), mat_index=2)
-        box(bm, (cx, y0 + 0.25, zt - 0.05), (hw * 0.40, 0.29, 0.012), rot_x=math.radians(-17))
-        for k in (-1, 1):
-            res = bmesh.ops.create_cone(bm, cap_ends=True, segments=16, radius1=0.045, radius2=0.03, depth=0.05)
-            m = (Matrix.Translation(Vector((cx + k * hw * 0.11, y0 + 0.22, zt - 0.062)))
-                 @ Matrix.Rotation(math.radians(-17), 4, "X") @ Matrix.Rotation(math.pi / 2, 4, "X"))
-            bmesh.ops.transform(bm, matrix=m, verts=res["verts"])
-            for f in {f for v in res["verts"] for f in v.link_faces}:
-                f.material_index = 1
-        # L-shaped daytime running light under the cluster.
-        box(bm, (side * hw * 0.80, y0 + 0.08, zb + 0.05), (0.20, 0.035, 0.022))
-        box(bm, (side * hw * 0.90, y0 + 0.09, zb + 0.10), (0.025, 0.035, 0.10))
+        def at(x, y):
+            return (side * hw * x, y0 + y - 0.35 * 1.4, lerp_keys(p["top"], 0.06) + 1.4)
+        patch(bm, skin, quad_fn(at(0.50, 0.15), at(0.90, 0.26), at(0.93, 0.50), at(0.60, 0.30)), 14, 8, down, 0.004, 2)
+        for k in (0.34, 0.62):                                                     # two projector lamps
+            patch(bm, skin, quad_fn(at(0.50 + k * 0.40, 0.17 + k * 0.13), at(0.60 + k * 0.40, 0.195 + k * 0.13),
+                                    at(0.61 + k * 0.38, 0.25 + k * 0.15), at(0.53 + k * 0.38, 0.22 + k * 0.15)), 4, 4, down, 0.010, 0)
+        patch(bm, skin, quad_fn(at(0.515, 0.155), at(0.90, 0.265), at(0.905, 0.280), at(0.525, 0.170)), 14, 1, down, 0.009, 0)   # day light
     front = new_object("Lights_Front", bm, ["LightFront", "Chrome", "Trim"])
+
     bm = bmesh.new()
-    hw, zb, zt = body_point(p, 0.985)
-    box(bm, (0, y0 + L - 0.035, zt - 0.06), (hw * 1.8, 0.05, 0.045))                    # full-width light bar
-    box(bm, (0, y0 + L - 0.03, zt - 0.10), (hw * 1.84, 0.05, 0.03), mat_index=1)       # dark lens band
+    back = y0 + L + 1.0
+    hwt, zbt, ztt = body_point(p, 0.985)
+    z1 = zbt + (ztt - zbt) * 0.86
+    z0 = z1 - 0.11
+    hw = hwt * 0.93
+    rear = (0, -1, 0)
+    patch(bm, skin, quad_fn((-hw, back, z0), (hw, back, z0), (hw * 0.97, back, z1), (-hw * 0.97, back, z1)), 30, 5, rear, 0.004, 1)
+    patch(bm, skin, quad_fn((-hw * 0.95, back, z1 - 0.034), (hw * 0.95, back, z1 - 0.034), (hw * 0.94, back, z1 - 0.010),
+                            (-hw * 0.94, back, z1 - 0.010)), 30, 1, rear, 0.010, 0)                        # full-width light bar
     for side in (1, -1):
-        box(bm, (side * hw * 0.78, y0 + L - 0.04, zt - 0.10), (hw * 0.34, 0.05, 0.10))
-        for k in range(3):                                                              # stacked LED blades
-            box(bm, (side * hw * 0.78, y0 + L - 0.012, zt - 0.075 - k * 0.025), (hw * 0.30, 0.02, 0.008))
-    rear = new_object("Lights_Rear", bm, ["LightRear", "Trim"])
-    return front, rear
+        for k in range(2):                                                         # brake lamp blades
+            za = z0 + 0.010 + k * 0.034
+            patch(bm, skin, quad_fn((side * hw * 0.56, back, za), (side * hw * 0.95, back, za), (side * hw * 0.95, back, za + 0.026),
+                                    (side * hw * 0.60, back, za + 0.026)), 10, 1, rear, 0.010, 0)
+    return front, new_object("Lights_Rear", bm, ["LightRear", "Trim"])
 
 
-def build_mirrors(p):
+def build_mirrors(p, skin):
     L, y0 = p["length"], -p["length"] / 2
-    u = p["cabin_start"] + 0.05
-    hw, _, zt = body_point(p, u)
+    u = p["cabin_start"] + 0.075
+    y = y0 + u * L
     bm = bmesh.new()
     for side in (1, -1):
-        # Stalk from the door top out to the housing, so the mirror is attached to the car.
-        box(bm, (side * (p["cabin_w"] + 0.03), y0 + u * L + 0.03, zt + 0.035), (0.12, 0.05, 0.025), mat_index=1)
-        box(bm, (side * (p["cabin_w"] + 0.07), y0 + u * L + 0.03, zt - 0.03), (0.035, 0.05, 0.2), mat_index=1)   # post into the door
-        box(bm, (side * (p["cabin_w"] + 0.14), y0 + u * L, zt + 0.075), (0.14, 0.09, 0.07))
-        box(bm, (side * (p["cabin_w"] + 0.14), y0 + u * L + 0.046, zt + 0.075), (0.12, 0.004, 0.055), mat_index=2)
+        x = side * p["cabin_w"] * 1.0
+        hit = skin.ray_cast(Vector((x, y, 2.0)), Vector((0, 0, -1)))[0]
+        base = hit if hit is not None else Vector((x, y, body_point(p, u)[2]))
+        c = base + Vector((side * 0.125, -0.01, 0.082))
+        arm = [base + Vector((-side * 0.01, 0.0, -0.02)), c + Vector((-side * 0.05, 0.0, -0.02))]
+        d = arm[1] - arm[0]
+        res = bmesh.ops.create_cone(bm, cap_ends=True, segments=10, radius1=0.030, radius2=0.018, depth=d.length)
+        bmesh.ops.transform(bm, verts=res["verts"], matrix=Matrix.Translation((arm[0] + arm[1]) / 2)
+                            @ Vector((0, 0, 1)).rotation_difference(d).to_matrix().to_4x4())
+        for f in {f for v in res["verts"] for f in v.link_faces}:
+            f.material_index = 1
+        res = bmesh.ops.create_uvsphere(bm, u_segments=18, v_segments=10, radius=1.0)
+        for v in res["verts"]:                                                     # teardrop housing, flat at the back
+            q = v.co
+            v.co = Vector((q.x * 0.105, (q.y * 0.085 if q.y < 0 else q.y * 0.02), q.z * 0.062)) + c
+        res = bmesh.ops.create_circle(bm, cap_ends=True, segments=18, radius=1.0)
+        for v in res["verts"]:
+            v.co = Vector((v.co.x * 0.088, 0.0215, v.co.y * 0.048)) + c
+        for f in {f for v in res["verts"] for f in v.link_faces}:
+            f.material_index = 2
+            f.normal_update()
+            if f.normal.y < 0:
+                f.normal_flip()
     mirrors = new_object("Mirrors", bm, ["Paint", "Trim", "Chrome"])
-    bev = mirrors.modifiers.new("Bevel", "BEVEL")
-    bev.width = 0.018
-    bev.segments = 2
-    apply_modifiers(mirrors)
-    smooth(mirrors)
+    smooth(mirrors, 50)
     return mirrors
 
 
-def build_spoilers(p):
+def build_spoilers(p, skin):
     L, y0 = p["length"], -p["length"] / 2
     hw, _, zt = body_point(p, 0.95)
     bm = bmesh.new()
-    box(bm, (0, y0 + L - 0.14, zt + 0.02), (hw * 1.6, 0.14, 0.025), rot_x=math.radians(10))
+    rows = []
+    for i in range(25):                                                   # ducktail that grows out of the boot lid
+        t = -1 + 2 * i / 24
+        x, sweep = t * hw * 0.82, 0.07 * t * t
+        ya, yb = y0 + L - 0.26 - sweep, y0 + L - 0.07 - sweep
+        rise = 0.050 * (1 - t ** 6)
+        za, zb = skin_z(skin, x, ya, zt), skin_z(skin, x, yb, zt)
+        rows.append([bm.verts.new((x, ya, za - 0.004)), bm.verts.new((x, yb, zb + rise)),
+                     bm.verts.new((x, yb + 0.012, zb + rise - 0.012)), bm.verts.new((x, yb - 0.02, zb - 0.015))])
+    for a, b in zip(rows, rows[1:]):
+        for j in range(4):
+            bm.faces.new((a[j], a[(j + 1) % 4], b[(j + 1) % 4], b[j]))
+    bm.faces.new(rows[0])
+    bm.faces.new(rows[-1])
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
     lip = new_object("Spoiler_Lip", bm, ["Paint"])
 
     bm = bmesh.new()
@@ -516,33 +735,68 @@ def rim_mesh(r, w, style):
     rim_r = r * 0.71
     half = w / 2
     bm = bmesh.new()
-    # Barrel (inside the tyre) and lip.
-    lathe_x(bm, [(-half * 0.9, rim_r - 0.01), (-half * 0.9, rim_r * 0.9), (half * 0.6, rim_r * 0.9),
-                 (half * 0.8, rim_r - 0.005), (half * 0.92, rim_r + 0.008)], 40)
-    face_x = half * 0.62
-    hub = cylinder_x(bm, (face_x, 0, 0), rim_r * 0.22, 0.06, segments=16)
-    spokes = {0: 5, 1: 10, 2: 7}[style]
-    for i in range(spokes):
-        a = 2 * math.pi * i / spokes
-        if style == 2:   # Y-spokes: two thin arms per spoke
-            arms = (a - 0.09, a + 0.09)
-            thickness = 0.022
-        else:
-            arms = (a,)
-            thickness = 0.05 if style == 0 else 0.022
-        for arm in arms:
-            length = rim_r * 0.78
-            mid = rim_r * 0.55
-            v = box(bm, (0, 0, 0), (0.035, thickness, length))
-            m = (Matrix.Translation((face_x - 0.01, mid * math.sin(arm), mid * math.cos(arm)))
-                 @ Matrix.Rotation(-arm, 4, "X"))
-            bmesh.ops.transform(bm, matrix=m, verts=v)
+    # Barrel (inside the tyre), stepped lip and a bright outer edge.
+    lathe_x(bm, [(-half * 0.9, rim_r - 0.004), (-half * 0.9, rim_r * 0.93), (half * 0.45, rim_r * 0.90), (half * 0.62, rim_r * 0.93),
+                 (half * 0.84, rim_r * 0.965), (half * 0.95, rim_r * 0.985), (half * 0.95, rim_r + 0.008), (half * 0.86, rim_r + 0.008)], 48)
+    hub_x, edge_x = half * 0.50, half * 0.80               # dished: spokes run out from the hub to the lip
+    hub = [(hub_x - 0.05, 0.001), (hub_x - 0.05, rim_r * 0.25), (hub_x + 0.004, rim_r * 0.24), (hub_x + 0.016, rim_r * 0.13),
+           (hub_x + 0.030, rim_r * 0.12), (hub_x + 0.032, 0.001)]
+    lathe_x(bm, hub, 24)
+
+    def spoke(a0, a1, w0, w1, depth):
+        """Tapered arm from the hub (angle a0, width w0) to the lip (angle a1, width w1), bevelled."""
+        rows = []
+        for k in range(5):
+            s = k / 4
+            rad = rim_r * (0.17 + 0.79 * s)
+            ang = a0 + (a1 - a0) * s
+            x = hub_x + (edge_x - hub_x) * (s ** 1.5)
+            wide = w0 + (w1 - w0) * s
+            radial = Vector((0, math.sin(ang), math.cos(ang)))
+            across = Vector((0, math.cos(ang), -math.sin(ang)))
+            c = radial * rad
+            rows.append([bm.verts.new(c + across * u * wide / 2 + Vector((x + dx, 0, 0)))
+                         for u, dx in ((-1.0, -depth), (-1.0, -0.010), (-0.62, 0.0), (0.62, 0.0), (1.0, -0.010), (1.0, -depth))])
+        for a, b in zip(rows, rows[1:]):
+            for j in range(len(a)):
+                bm.faces.new((a[j], a[(j + 1) % len(a)], b[(j + 1) % len(b)], b[j]))
+
+    count = {0: 5, 1: 10, 2: 7}[style]
+    for i in range(count):
+        a = 2 * math.pi * i / count
+        if style == 0:                                     # five split spokes
+            for o in (-0.15, 0.15):
+                spoke(a + o * 0.75, a + o * 1.5, 0.042, 0.034, 0.040)
+        elif style == 1:
+            spoke(a, a, 0.034, 0.026, 0.036)
+        else:                                              # Y spokes: arms spread from a shared root
+            for o in (-0.02, 0.02):
+                spoke(a + o, a + o * 9.0, 0.030, 0.022, 0.034)
+    for i in range(5):                                     # wheel nuts
+        a = 2 * math.pi * (i + 0.5) / 5
+        cylinder_x(bm, (hub_x + 0.012, rim_r * 0.185 * math.sin(a), rim_r * 0.185 * math.cos(a)), 0.009, 0.02, segments=6)
     return bm
 
 
 def caliper_mesh(r, w):
+    """Brake disc and caliper: they steer with the wheel but do not spin."""
+    rim_r = r * 0.71
     bm = bmesh.new()
-    box(bm, (-w * 0.15, 0, r * 0.45), (0.07, 0.20, 0.09))
+    x = -w * 0.02
+    lathe_x(bm, [(x - 0.014, rim_r * 0.30), (x - 0.014, rim_r * 0.80), (x + 0.014, rim_r * 0.80), (x + 0.014, rim_r * 0.34),
+                 (x + 0.030, rim_r * 0.33), (x + 0.030, 0.001)], 40, mat_index=1)
+    rows = []
+    for k in range(7):                                     # caliper wraps the rear edge of the disc
+        a = math.radians(62 + 56 * k / 6)
+        radial = Vector((0, math.sin(a), math.cos(a)))
+        rows.append([bm.verts.new(radial * rad + Vector((x + dx, 0, 0)))
+                     for rad, dx in ((rim_r * 0.56, -0.032), (rim_r * 0.86, -0.032), (rim_r * 0.88, 0.028), (rim_r * 0.84, 0.040),
+                                     (rim_r * 0.58, 0.040), (rim_r * 0.56, 0.030))])
+    for a, b in zip(rows, rows[1:]):
+        for j in range(6):
+            bm.faces.new((a[j], a[(j + 1) % 6], b[(j + 1) % 6], b[j]))
+    bm.faces.new(rows[0])
+    bm.faces.new(rows[-1])
     return bm
 
 
@@ -559,7 +813,7 @@ def build_wheels(p):
         parts = [("Tyre_" + name, tyre_mesh(r, w), ["Tyre"])]
         for style in range(3):
             parts.append((f"Rim_{name}_{style}", rim_mesh(r, w, style), ["Rim"]))
-        parts.append(("Caliper_" + name, caliper_mesh(r, w), ["Caliper"]))
+        parts.append(("Caliper_" + name, caliper_mesh(r, w), ["Caliper", "Rim"]))
         for part_name, bm, mats in parts:
             if right:   # mirror the outward-facing side to -X by turning 180 degrees about Z
                 bmesh.ops.rotate(bm, verts=bm.verts[:], cent=(0, 0, 0), matrix=Matrix.Rotation(math.pi, 3, "Z"))
@@ -643,6 +897,10 @@ def render_preview(path, p):
         if obj.name in ("COL_Body", "Body_LOD1", "Spoiler_Wing"):
             obj.hide_render = True
     bpy.ops.render.render(write_still=True)
+    cam.location = (-3.6, 6.6, 2.1)                         # rear three-quarter, close to the chase view
+    cam.rotation_euler = (Vector((0, 0, 0.55)) - cam.location).to_track_quat("-Z", "Y").to_euler()
+    scene.render.filepath = os.path.splitext(path)[0] + "_Rear.png"
+    bpy.ops.render.render(write_still=True)
     for obj in (ground, cam, sun):
         bpy.data.objects.remove(obj)
 
@@ -677,16 +935,17 @@ def main():
         raise SystemExit(f"Usage: build_car.py -- <{'|'.join(PRESETS)}> <glb folder> [blend folder] [--render png]")
     name, glb_dir = args[0], os.path.abspath(args[1])
     blend_dir = os.path.abspath(args[2]) if len(args) > 2 else None
-    p = PRESETS[name]
+    p = dict(PRESETS[name])
+    p["bottom"] = [(0, p["bottom"][0][1] * 0.75)] + p["bottom"][1:]      # a low chin instead of a raised, rounded nose
 
     clear_scene()
     make_materials(p)
-    body = build_body(p)
-    cabin = build_cabin(p)
-    build_trim(p)
-    build_lights(p)
-    build_mirrors(p)
-    build_spoilers(p)
+    body, skin = build_body(p)
+    cabin = build_cabin(p, skin)
+    build_trim(p, skin)
+    build_lights(p, skin)
+    build_mirrors(p, skin)
+    build_spoilers(p, skin)
     build_interior(p)
     build_wheels(p)
     build_collision(body, cabin)

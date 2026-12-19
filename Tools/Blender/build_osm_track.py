@@ -259,7 +259,7 @@ def prop_placements(points, fr):
         p, (t, l) = points[i], fr[i]
         side = 1 if (i // 14) % 2 == 0 else -1
         place("StreetLight", p + l * side * hw, bt.unity_yaw(l * side * -1))
-    for i in range(4, n, 8):
+    for i in range(4, n, 6):
         p, (t, l) = points[i], fr[i]
         if p.z > 0.3:
             continue
@@ -268,12 +268,13 @@ def prop_placements(points, fr):
             spot.z = 0.0
             if in_water(spot):
                 continue
-            kind = "ShadeTree" if ((i // 8) + (side > 0)) % 3 else "PalmTree"
+            kind = "PalmTree" if ((i // 6) + (side > 0)) % 3 else "ShadeTree"
             place(kind, spot, rng.uniform(0, 360))
             bush = p + t * 12.0 + l * side * (PAVE_OUT + rng.uniform(0.8, 2.5))
             bush.z = 0.0
             if not in_water(bush) and rng.random() < 0.7:
                 place("Bush", bush, rng.uniform(0, 360))
+    bt.place_street_life(points, fr, place, PAVE_OUT, rng, in_water)
     for i in range(90, n, 260):
         p, (t, l) = points[i], fr[i]
         if p.z > 0.3:

@@ -11,9 +11,10 @@ publishes them (1k JPG maps, 2k HDR).
 
 | Asset | Used for | Source |
 | --- | --- | --- |
-| `industrial_sunset_02_puresky` (HDRI, 2k) | Skybox and sun direction on the Lagos Grand Expressway | https://polyhaven.com/a/industrial_sunset_02_puresky |
+| `kloofendal_48d_partly_cloudy_puresky` (HDRI, 2k) | Skybox and sun direction on both circuits | https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky |
 | `asphalt_track` (diffuse, normal, roughness) | Photo detail layer over the painted lane texture | https://polyhaven.com/a/asphalt_track |
-| `concrete_floor_02` (diffuse, normal, roughness) | Shoulders, Jersey barriers, bridge concrete | https://polyhaven.com/a/concrete_floor_02 |
+| `sparse_grass` (diffuse, normal) | Roadside grass on both circuits | https://polyhaven.com/a/sparse_grass |
+| `concrete_floor_02` (diffuse, normal, roughness) | Shoulders, bridge concrete | https://polyhaven.com/a/concrete_floor_02 |
 | `coast_sand_01` (diffuse, normal, roughness) | Lagoon-side sand | https://polyhaven.com/a/coast_sand_01 |
 
 `T_AsphaltTrack_Detail.png` is generated from `asphalt_track` by `RealTextures.AsphaltDetail()`

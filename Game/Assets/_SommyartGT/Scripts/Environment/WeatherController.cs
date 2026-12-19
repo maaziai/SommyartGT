@@ -13,6 +13,7 @@ namespace SommyartGT.Environment
     public class WeatherController : MonoBehaviour
     {
         public const float WetGrip = 0.78f;
+        public const float DayAmbient = 1.3f;
 
         public Light sun;
         public Material roadMaterial;
@@ -76,8 +77,8 @@ namespace SommyartGT.Environment
             switch (t)
             {
                 case TimeOfDay.Day:
-                    SetSun(_builtSun.eulerAngles, wet ? 0.9f : 1.7f, new Color(1f, 0.93f, 0.8f));
-                    RenderSettings.ambientIntensity = wet ? 0.7f : 1f;
+                    SetSun(_builtSun.eulerAngles, wet ? 0.9f : 2.1f, new Color(1f, 0.94f, 0.83f));
+                    RenderSettings.ambientIntensity = wet ? 1.0f : DayAmbient;
                     break;
                 case TimeOfDay.Sunset:
                     SetSun(new Vector3(9f, -110f, 0f), wet ? 0.7f : 1.3f, new Color(1f, 0.6f, 0.35f));
@@ -89,7 +90,8 @@ namespace SommyartGT.Environment
                     break;
             }
             RenderSettings.fogColor = t == TimeOfDay.Night ? new Color(0.05f, 0.06f, 0.09f)
-                : wet ? new Color(0.55f, 0.58f, 0.6f) : new Color(0.78f, 0.78f, 0.74f);
+                : wet ? new Color(0.55f, 0.58f, 0.6f)
+                : t == TimeOfDay.Sunset ? new Color(0.80f, 0.66f, 0.54f) : new Color(0.71f, 0.79f, 0.87f);
             RenderSettings.fogEndDistance = wet ? 700f : _builtFogEnd;
             if (_sky != null)
             {

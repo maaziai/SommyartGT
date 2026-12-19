@@ -7,7 +7,7 @@ using UnityEngine.Rendering.Universal;
 namespace SommyartGT.EditorTools
 {
     /// <summary>
-    /// The game's look: a golden-hour Lagos sky, a punchy colour grade with bloom, and
+    /// The game's look: a bright, hazy Lagos afternoon, a clear colour grade with light bloom, and
     /// clear-coated car paint. Everything is made from code so a rebuild reproduces it.
     /// Costly effects (motion blur, the moving reflection probe) are switched at runtime by
     /// VisualQuality according to the graphics setting.
@@ -16,11 +16,12 @@ namespace SommyartGT.EditorTools
     {
         public const string SkyPath = "Assets/_SommyartGT/Art/Materials/Environment/M_Sky_GoldenHour.mat";
 
-        /// <summary>Warm, low evening sun: long shadows and a bright horizon.</summary>
-        public static readonly Vector3 SunEuler = new Vector3(24f, -60f, 0f);
-        public static readonly Color SunColour = new Color(1f, 0.86f, 0.68f);
+        /// <summary>Afternoon sun, slightly warm against a blue sky.</summary>
+        public static readonly Vector3 SunEuler = new Vector3(42f, -60f, 0f);
+        public static readonly Color SunColour = new Color(1f, 0.94f, 0.83f);
         public const float SunIntensity = 2.1f;
-        public static readonly Color FogColour = new Color(0.86f, 0.78f, 0.66f);
+        public const float DayAmbient = SommyartGT.Environment.WeatherController.DayAmbient;
+        public static readonly Color FogColour = new Color(0.71f, 0.79f, 0.87f);
 
         public static Material Sky()
         {
@@ -49,25 +50,25 @@ namespace SommyartGT.EditorTools
             Get<Tonemapping>(profile).mode.Override(TonemappingMode.ACES);
 
             var bloom = Get<Bloom>(profile);
-            bloom.intensity.Override(0.85f);
-            bloom.threshold.Override(0.95f);
+            bloom.intensity.Override(0.32f);
+            bloom.threshold.Override(1.1f);
             bloom.scatter.Override(0.72f);
             bloom.tint.Override(new Color(1f, 0.93f, 0.84f));
             bloom.highQualityFiltering.Override(false);
 
             var colour = Get<ColorAdjustments>(profile);
-            colour.postExposure.Override(0.2f);
-            colour.contrast.Override(14f);
-            colour.saturation.Override(9f);
+            colour.postExposure.Override(0.05f);
+            colour.contrast.Override(9f);
+            colour.saturation.Override(16f);
 
-            Get<WhiteBalance>(profile).temperature.Override(4f);
+            Get<WhiteBalance>(profile).temperature.Override(6f);
 
             var smh = Get<ShadowsMidtonesHighlights>(profile);
-            smh.shadows.Override(new Vector4(0.94f, 0.98f, 1.06f, 0f));     // slightly cool shadows
+            smh.shadows.Override(new Vector4(1.01f, 1.0f, 0.99f, 0.02f));     // open shadows: the blue sky already cools them
             smh.highlights.Override(new Vector4(1.04f, 1.0f, 0.95f, 0f));   // warm highlights
 
             var vignette = Get<Vignette>(profile);
-            vignette.intensity.Override(0.27f);
+            vignette.intensity.Override(0.14f);
             vignette.smoothness.Override(0.45f);
 
             var blur = Get<MotionBlur>(profile);
@@ -76,7 +77,7 @@ namespace SommyartGT.EditorTools
             blur.intensity.Override(0.3f);
             blur.clamp.Override(0.04f);
 
-            Get<ChromaticAberration>(profile).intensity.Override(0.06f);
+            Get<ChromaticAberration>(profile).intensity.Override(0.025f);
 
             EditorUtility.SetDirty(profile);
             AssetDatabase.SaveAssets();

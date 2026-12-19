@@ -1,5 +1,6 @@
 using System.Collections;
 using NUnit.Framework;
+using SommyartGT.Core;
 using SommyartGT.Racing;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -14,6 +15,7 @@ namespace SommyartGT.Tests.PlayMode
         [UnitySetUp]
         public IEnumerator Setup()
         {
+            GameSettings.ShowTipsAgain();
             RaceSession.Mode = RaceMode.Practice;
             RaceSession.Opponents = 0;
             RaceSession.ResetPlayers(1);
@@ -49,6 +51,20 @@ namespace SommyartGT.Tests.PlayMode
             StringAssert.Contains("pause", hint.text);
             yield return new WaitUntil(() => race.Phase == RacePhase.Racing && race.Clock > 6.5f);
             Assert.IsFalse(hint.enabled, "hint gone once racing");
+        }
+
+        [UnityTest]
+        public IEnumerator Hint_StaysHidden_OnceThePlayerKnowsTheControls()
+        {
+            foreach (string kind in new[] { "touch", "gamepad", "keyboard" }) GameSettings.MarkTipsSeen(kind);
+            try
+            {
+                yield return SceneManager.LoadSceneAsync("Track_LagosGrandExpressway");
+                yield return new WaitUntil(() => Named("ControlsHint") != null);
+                yield return null;
+                Assert.IsFalse(Named("ControlsHint").enabled, "no tips in the countdown for a player who has driven before");
+            }
+            finally { GameSettings.ShowTipsAgain(); }
         }
 
         [UnityTest]

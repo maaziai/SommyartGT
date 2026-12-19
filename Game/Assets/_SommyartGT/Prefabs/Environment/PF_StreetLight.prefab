@@ -10,6 +10,7 @@ GameObject:
   m_Component:
   - component: {fileID: 8832320454233818782}
   - component: {fileID: 8799723220096525287}
+  - component: {fileID: 4582297189748483043}
   m_Layer: 0
   m_Name: PF_StreetLight
   m_TagString: Untagged
@@ -31,8 +32,8 @@ Transform:
   m_ConstrainProportionsScale: 0
   m_Children:
   - {fileID: 5488163234571902491}
-  - {fileID: 9170775058531971395}
-  - {fileID: 5352691416732709227}
+  - {fileID: 5868387735538085287}
+  - {fileID: 218410463473798402}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!114 &8799723220096525287
@@ -48,6 +49,26 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: SommyartGT.Runtime::SommyartGT.Environment.StreetLamp
   intensity: 3.5
+--- !u!205 &4582297189748483043
+LODGroup:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 406963068011316863}
+  serializedVersion: 3
+  m_LocalReferencePoint: {x: 0, y: 4.965343, z: 0}
+  m_Size: 9.930686
+  m_FadeMode: 0
+  m_AnimateCrossFading: 0
+  m_LastLODIsBillboard: 0
+  m_LODs:
+  - screenRelativeHeight: 0.012
+    fadeTransitionWidth: 0
+    renderers:
+    - renderer: {fileID: 2304506837896999328}
+  m_Enabled: 1
+  m_GlobalIlluminationLOD: 0
 --- !u!1 &2361268601196325176
 GameObject:
   m_ObjectHideFlags: 0
@@ -159,9 +180,9 @@ BoxCollider:
   m_ProvidesContacts: 0
   m_Enabled: 0
   serializedVersion: 3
-  m_Size: {x: 0.5, y: 10, z: 0.5}
-  m_Center: {x: 0, y: 5, z: 0}
---- !u!1 &3407584779939064032
+  m_Size: {x: 0.5, y: 9.930686, z: 0.5}
+  m_Center: {x: 0, y: 4.965343, z: 0}
+--- !u!1 &3318824614540147057
 GameObject:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -169,8 +190,8 @@ GameObject:
   m_PrefabAsset: {fileID: 0}
   serializedVersion: 6
   m_Component:
-  - component: {fileID: 5352691416732709227}
-  - component: {fileID: 2951203242131551968}
+  - component: {fileID: 5868387735538085287}
+  - component: {fileID: 8501934686015137842}
   m_Layer: 0
   m_Name: Lamp
   m_TagString: Untagged
@@ -178,28 +199,28 @@ GameObject:
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
---- !u!4 &5352691416732709227
+--- !u!4 &5868387735538085287
 Transform:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 3407584779939064032}
+  m_GameObject: {fileID: 3318824614540147057}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: -1.8, y: 9.6, z: 0}
+  m_LocalPosition: {x: 1.8, y: 9.6, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 8832320454233818782}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!108 &2951203242131551968
+--- !u!108 &8501934686015137842
 Light:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 3407584779939064032}
+  m_GameObject: {fileID: 3318824614540147057}
   m_Enabled: 1
   serializedVersion: 13
   m_Type: 2
@@ -258,7 +279,7 @@ Light:
   m_LightUnit: 1
   m_LuxAtDistance: 1
   m_EnableSpotReflector: 1
---- !u!1 &5397345377452041418
+--- !u!1 &8566551083753501602
 GameObject:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -266,8 +287,8 @@ GameObject:
   m_PrefabAsset: {fileID: 0}
   serializedVersion: 6
   m_Component:
-  - component: {fileID: 9170775058531971395}
-  - component: {fileID: 6742806277469318041}
+  - component: {fileID: 218410463473798402}
+  - component: {fileID: 2923786765322012225}
   m_Layer: 0
   m_Name: Lamp
   m_TagString: Untagged
@@ -275,28 +296,28 @@ GameObject:
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
---- !u!4 &9170775058531971395
+--- !u!4 &218410463473798402
 Transform:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 5397345377452041418}
+  m_GameObject: {fileID: 8566551083753501602}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 1.8, y: 9.6, z: 0}
+  m_LocalPosition: {x: -1.8, y: 9.6, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 8832320454233818782}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!108 &6742806277469318041
+--- !u!108 &2923786765322012225
 Light:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 5397345377452041418}
+  m_GameObject: {fileID: 8566551083753501602}
   m_Enabled: 1
   serializedVersion: 13
   m_Type: 2

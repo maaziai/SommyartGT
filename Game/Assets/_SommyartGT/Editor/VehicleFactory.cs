@@ -85,14 +85,31 @@ namespace SommyartGT.EditorTools
                 ["Trim"] = MaterialLibrary.Lit(MatDir + "/M_Car_CarbonTrim.mat", new Color(0.02f, 0.02f, 0.022f), 0.25f, 0.55f),
                 ["Chrome"] = MaterialLibrary.Lit(MatDir + "/M_Car_Chrome.mat", new Color(0.85f, 0.85f, 0.87f), 1f, 0.9f),
                 ["LightFront"] = MaterialLibrary.Lit(MatDir + "/M_Car_LightFront.mat", new Color(0.9f, 0.92f, 0.95f), 0f, 0.9f, emission: new Color(1f, 0.97f, 0.9f) * 4f),
-                ["LightRear"] = MaterialLibrary.Lit(MatDir + "/M_Car_LightRear.mat", new Color(0.5f, 0.02f, 0.02f), 0f, 0.8f, emission: new Color(0.6f, 0.02f, 0.02f) * 2.5f),
+                ["LightRear"] = MaterialLibrary.Lit(MatDir + "/M_Car_LightRear.mat", new Color(0.5f, 0.02f, 0.02f), 0f, 0.8f, emission: new Color(0.75f, 0.05f, 0.04f) * 1.8f),
                 ["Interior"] = MaterialLibrary.Lit(MatDir + "/M_Car_Interior.mat", new Color(0.05f, 0.05f, 0.055f), 0f, 0.2f),
                 ["Tyre"] = MaterialLibrary.Lit(MatDir + "/M_Car_Tyre.mat", new Color(0.035f, 0.035f, 0.035f), 0f, 0.15f),
                 ["Rim"] = MaterialLibrary.Lit(MatDir + "/M_Car_Rim.mat", new Color(0.72f, 0.73f, 0.75f), 1f, 0.7f),
                 ["Caliper"] = MaterialLibrary.Lit(MatDir + "/M_Car_Caliper.mat", new Color(0.83f, 0.6f, 0.08f), 0.3f, 0.6f),
             };
             VisualStyle.ClearCoat(mats["Paint"]);
+            mats["ContactShadow"] = ContactShadowMaterial();
             return mats;
+        }
+
+        private static Material ContactShadowMaterial()
+        {
+            Texture2D soft = TextureGen.Ensure(MatDir + "/T_ContactShadow.png", 64, 128, SurfaceGen.ContactShadow);
+            Material m = MaterialLibrary.Lit(MatDir + "/M_Car_ContactShadow.mat", new Color(0f, 0f, 0f, 0.75f), 0f, 0f, transparent: true, baseMap: soft);
+            m.SetFloat("_SpecularHighlights", 0f);
+            m.SetFloat("_EnvironmentReflections", 0f);
+            m.EnableKeyword("_SPECULARHIGHLIGHTS_OFF");
+            m.EnableKeyword("_ENVIRONMENTREFLECTIONS_OFF");
+            m.SetFloat("_Blend", 0f);
+            m.SetFloat("_BlendModePreserveSpecular", 0f);
+            m.DisableKeyword("_ALPHAPREMULTIPLY_ON");
+            m.renderQueue = (int)UnityEngine.Rendering.RenderQueue.Transparent - 50;   // under skid marks and smoke
+            EditorUtility.SetDirty(m);
+            return m;
         }
 
         private static PhysicsMaterial EnsureBodyPhysicsMaterial()
@@ -313,6 +330,23 @@ namespace SommyartGT.EditorTools
             lodGroup.SetLODs(new[] { new LOD(0.18f, lod0), new LOD(0.015f, lod1) });
             lodGroup.RecalculateBounds();
             if (lodBody != null) lodBody.gameObject.SetActive(true);
+
+            // Soft shadow under the car, and body lean.
+            var presence = root.AddComponent<CarPresence>();
+            GameObject shadow = GameObject.CreatePrimitive(PrimitiveType.Quad);
+            shadow.name = "ContactShadow";
+            Object.DestroyImmediate(shadow.GetComponent<Collider>());
+            shadow.transform.SetParent(root.transform, false);
+            Vector3 size = fullBody.GetComponent<Renderer>().bounds.size;
+            presence.shadowSize = new Vector2(size.x * 1.16f, size.z * 1.07f);
+            shadow.transform.localPosition = new Vector3(0f, 0.03f, 0f);
+            shadow.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
+            shadow.transform.localScale = new Vector3(presence.shadowSize.x, presence.shadowSize.y, 1f);
+            var shadowRenderer = shadow.GetComponent<MeshRenderer>();
+            shadowRenderer.sharedMaterial = mats["ContactShadow"];
+            shadowRenderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            shadowRenderer.receiveShadows = false;
+            presence.contactShadow = shadowRenderer;
 
             // Camera points.
             Bounds bounds = fullBody.GetComponent<Renderer>().bounds;
